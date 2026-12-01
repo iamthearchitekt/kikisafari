@@ -42,7 +42,9 @@ export function liveStage(container, build) {
     r.outputColorSpace = THREE.SRGBColorSpace; r.setClearColor(0x000000, 0); premium(r); LS = { r, canvas, stop: null };
   }
   if (LS.stop) LS.stop();
-  const { r, canvas } = LS; container.appendChild(canvas);
+  // (the canvas still holds the last picture drawn on it, which was another Kiki: owner, "when I catch a Kiki I see a
+  // weird flash where I see another Kiki for a split second". It's wiped and kept hidden until this scene has drawn.)
+  const { r, canvas } = LS; r.clear(); canvas.style.visibility = 'hidden'; container.appendChild(canvas);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.05, 30);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x9a8fd0, 1.2)); const key = new THREE.DirectionalLight(0xfff2e0, 2.1); key.position.set(-1.5, 2.5, 3); scene.add(key);
   light(r, scene, 'day', 0.55); // soft studio reflections (lux.js)
@@ -53,7 +55,8 @@ export function liveStage(container, build) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
     if (container.clientWidth !== w || container.clientHeight !== h) { w = container.clientWidth; h = container.clientHeight; r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.setSize(w, h, false); cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix(); }
     if (api.update) api.update(dt, t);
-    r.render(scene, cam); requestAnimationFrame(loop);
+    r.render(scene, cam); if (canvas.style.visibility) canvas.style.visibility = '';
+    requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
   const stop = () => { alive = false; canvas.remove(); if (LS.stop === stop) LS.stop = null; };

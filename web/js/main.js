@@ -299,11 +299,13 @@ function frame(now) {
   for (const task of [...app.tasks]) if (task(dt)) app.tasks.delete(task);
   if (!$('game').hidden && app.loc.fix) {
     app.loc.simWalk(keys, app.mapMode ? (app.map.yaw || 0) : app.world.orient.heading, dt);
+    // AR with the camera live: the view is drawn as the phone was held when the picture on screen was taken, and pinned
+    // to the picture so nothing drifts (world.js Orientation, vtrack.js)
+    const o = app.world.orient, v = $('cam'), live = !!(stream && cameraWanted() && o.have && !o.locked && v.readyState >= 2 && !covered);
+    o.delayed = live;
     app.world.update(dt);
     if ((coverTick -= dt) <= 0) { coverTick = 0.25; checkCovered(); } // (pages fade and slide in: look again now and then)
-    // AR with the camera live: pin the view to the camera picture so nothing drifts (vtrack.js)
-    const o = app.world.orient, v = $('cam');
-    if (stream && cameraWanted() && o.have && !o.locked && v.readyState >= 2 && !covered) app.world.vlock.update(v, view.w, view.h); else if (app.world.vlock.on && !covered) app.world.vlock.stop();
+    if (live) app.world.vlock.update(v, view.w, view.h); else if (app.world.vlock.on && !covered) app.world.vlock.stop();
     if (app.encounter && app.encounter.update) app.encounter.update(dt, time);
     if (covered) { /* nothing to see under the page */ }
     else if (app.mapMode && !app.encounter) { app.map.update(dt, time, app.loc.fix, app.world.orient.facing, app.world.things); renderer.render(app.map.scene, app.map.camera); }

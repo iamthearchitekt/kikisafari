@@ -25,25 +25,51 @@ const WANT = 7;          // anchors to keep in view
 const KEEP = 48;         // anchors remembered in all (a small map of the room: they are found again when back in view)
 const GOOD = 0.72;       // correlation needed to trust a match
 const FOV_KEY = 'kiki-ar-fov';
+export const LAG_KEY = 'kiki-ar-lag';
+const MAX_DRIFT = 0.6 * Math.PI / 180; // fastest the view's drift correction may move (radians a second)
+const FOVS = Array.from({ length: 49 }, (_, i) => 40 + i); // lens fields of view tried (degrees, top to bottom)
+const LAGS = Array.from({ length: 26 }, (_, i) => i * 0.01); // camera delays tried (s)
+const FIT = 1;  // how closely turning alone must explain the movement for the lens and delay to be learned (px of the
+                // small copy: turning fits to about half a pixel; walking or leaning, which shifts near things more than
+                // far ones, to several)
 
 export class VisualLock {
-  constructor(orient, camera) {
-    this.orient = orient; this.camera = camera;
+  constructor(orient, camera, eye = 1.4) {
+    this.orient = orient; this.camera = camera; this.eye = eye; // (the phone's height above the floor, m)
     this.canvas = document.createElement('canvas'); this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
     this.gray = null; this.w = 0; this.h = 0; this.anchors = []; this.frame = 0; this.on = false;
     const saved = +localStorage.getItem(FOV_KEY); if (saved > 35 && saved < 90) { camera.fov = saved; camera.updateProjectionMatrix(); }
     this.q = new THREE.Quaternion(); this.qi = new THREE.Quaternion(); this.v = new THREE.Vector3();
+    this.lastCur = new THREE.Quaternion(); this.lagN = 0; this.fovN = 0;
     this.stats = { matched: 0, anchors: 0 };
   }
   watch(video) {
     if (this.watched === video) return;
     this.watched = video; this.newFrame = true; this.staleN = 0;
-    const on = () => { this.newFrame = true; if (this.watched === video) video.requestVideoFrameCallback(on); };
+    // (these run just before the frame's drawing, so the view is drawn for the picture that is about to show)
+    const on = now => { this.newFrame = true; this.frameArrived(now); if (this.watched === video) video.requestVideoFrameCallback(on); };
     video.requestVideoFrameCallback(on);
   }
+  /** A new camera picture is going on screen now (ms): it was taken a camera delay ago. */
+  frameArrived(now) { this.arrivedAt = now; this.orient.frameT = now - this.orient.lag * 1000; }
   /** Stop and forget the anchors (camera off, AR off). The drift correction is kept. */
   stop() { this.on = false; this.anchors = []; }
   focal() { return (this.h / 2) / Math.tan(this.camera.fov * Math.PI / 360); }
+  /** Where a direction from the phone meets the floor (within a few metres), or null. */
+  floorPoint(d) {
+    if (d.y > -0.12) return null;
+    const c = this.camera.position, t = (-this.eye - c.y) / d.y, x = c.x + d.x * t, z = c.z + d.z * t;
+    return Math.hypot(x - c.x, z - c.z) > 5 ? null : { x, z };
+  }
+  /** The phone's move over the floor in the last picture (see update), once. */
+  takeFloorMove() { const m = this.floorMove; this.floorMove = null; return m; }
+  /** Kiki's spot was carried by a floor move while its own patches couldn't be followed: carry them along too, so they're
+   *  looked for in the right place when they come back into view. */
+  shiftSurface(dx, dz) {
+    const S = this.surf; if (!S) return;
+    const c = this.camera.position, move = d => { const X = this.floorPoint(d); if (X) d.set(X.x + dx - c.x, -this.eye - c.y, X.z + dz - c.z).normalize(); };
+    move(S.u); for (const a of S.patches) { move(a.dir); move(a.u); }
+  }
   /** Grab the part of the camera picture that is on screen (as shown with object-fit: cover), small and grey. */
   grab(src, screenW, screenH) {
     const vw = src.videoWidth || src.width, vh = src.videoHeight || src.height; if (!vw || !vh) return false;
@@ -126,46 +152,100 @@ export class VisualLock {
     if (!this.grab(src, screenW, screenH)) return;
     this.on = true; this.frame++; this.fresh = true;
     this.q.copy(this.camera.quaternion); this.qi.copy(this.q).invert();
-    const p = { x: 0, y: 0 }, ms = [], fs = [], cx = this.w / 2;
-    // how far the phone turned since the last frame
-    // (by the gyroscope, less its drift: a slow average of how fast the correction has been moving)
-    if (this.lastCorr != null) this.driftRate = (this.driftRate || 0) * 0.98 + (this.orient.corr - this.lastCorr) * 0.02; this.lastCorr = this.orient.corr;
-    const raw = this.orient.rawHeading(this.orient.target) * Math.PI / 180, dth0 = this.lastRaw == null ? 0 : Math.atan2(Math.sin(raw - this.lastRaw), Math.cos(raw - this.lastRaw)); this.lastRaw = raw;
-    const dth = dth0 - (this.driftRate || 0);
-    const f0 = this.focal(); this.visible = 0;
+    const p = { x: 0, y: 0 }, ms = [], O = this.orient;
+    // how fast the phone is turning (radians a second, as the picture was taken)
+    const tNow = O.clock(), gap = this.lastT ? (tNow - this.lastT) / 1000 : 0;
+    this.spin = gap > 0 && gap < 0.25 ? 2 * Math.acos(Math.min(1, Math.abs(this.lastCur.dot(O.cur)))) / gap : 0; this.lastCur.copy(O.cur); this.lastT = tNow;
+    const tA = O.frameT ? O.frameT + O.lag * 1000 : tNow; // (when this picture went on screen)
+    const f0 = this.focal(), seen = (q) => q.x >= H + 1 && q.y >= H + 1 && q.x <= this.w - H - 2 && q.y <= this.h - H - 2, p2 = { x: 0, y: 0 }, moves = [], pairs = [];
+    this.visible = 0;
     for (const a of this.anchors) {
       // its direction, from where it was first seen and the current lens estimate
-      a.dir.set((a.x0 - cx) / f0, -(a.y0 - this.h / 2) / f0, -1).normalize().applyQuaternion(a.q0);
-      if (!this.project(a.dir, p) || p.x < H + 1 || p.y < H + 1 || p.x > this.w - H - 2 || p.y > this.h - H - 2) { a.lf = 0; continue; } // out of view: kept for later
+      a.dir.set((a.x0 - this.w / 2) / f0, -(a.y0 - this.h / 2) / f0, -1).normalize().applyQuaternion(a.q0);
+      const there = this.project(a.dir, p);
+      // where to look: where it was in the last picture (turned by the gyroscope since: when you step or lean, things
+      // on the floor shift in the picture, and it's followed from picture to picture), else where it was first seen
+      const c = a.lf === this.frame - 1 && a.ld && this.project(a.ld, p2) && seen(p2) ? p2 : there && seen(p) ? p : null;
+      if (!c) { a.lf = 0; continue; } // out of view: kept for later
       this.visible++;
-      const r = this.search(a.t, p.x, p.y);
+      const r = this.search(a.t, c.x, c.y);
       if (r.score >= GOOD && !r.edge) {
-        a.miss = Math.max(0, a.miss - 1); ms.push({ ex: r.x - p.x, ey: r.y - p.y });
-        // the lens: a turn of dθ moves a point at x by (f + x²/f)·dθ, so f follows from how far the anchor moved
-        if (a.lf === this.frame - 1 && Math.abs(dth) > 0.004) {
-          const k = -(r.x - a.lx) / dth, x = (r.x + a.lx) / 2 - cx, disc = k * k - 4 * x * x;
-          if (k > 0 && disc > 0) fs.push((k + Math.sqrt(disc)) / 2);
-        }
-        a.lx = r.x; a.ly = r.y; a.lf = this.frame;
-      } else { a.miss += 2; a.lf = 0; }
+        a.miss = Math.max(0, a.miss - 1);
+        // (only those still about where turning alone puts them say anything about the gyroscope's drift)
+        if (there && Math.abs(r.x - p.x) <= RAD && Math.abs(r.y - p.y) <= RAD) ms.push({ ex: r.x - p.x, ey: r.y - p.y, a, x: r.x, y: r.y });
+        // the floor under the phone: where this spot of floor is now, against the last picture
+        a.ld = this.unproject(r.x, r.y); const X = this.floorPoint(a.ld);
+        if (X && a.lX && a.lf === this.frame - 1) moves.push([X.x - a.lX.x, X.z - a.lX.z]);
+        a.lX = X;
+        // (for the camera delay: where it was a little while ago, see measureLag)
+        if (a.ref && tA - a.ref[0] > 450) a.ref = null;
+        if (a.ref && tA - a.ref[0] > 150) pairs.push([a.ref[0], a.ref[1], a.ref[2], r.x, r.y]);
+        if (!a.ref) a.ref = [tA, r.x, r.y];
+        a.lf = this.frame;
+      } else { a.miss += 2; a.lf = 0; a.ref = null; }
     }
     this.anchors = this.anchors.filter(a => a.miss < 24);
+    // How the phone moved over the floor since the last picture (the gyroscope only knows turning): every spot of floor
+    // in view seems to move the other way by the same amount. Trusted only when most of them agree.
+    this.floorMove = null;
+    if (moves.length >= 3) {
+      const mx = moves.map(m => m[0]).sort((u, v) => u - v)[moves.length >> 1], mz = moves.map(m => m[1]).sort((u, v) => u - v)[moves.length >> 1];
+      const agree = moves.filter(m => Math.hypot(m[0] - mx, m[1] - mz) < 0.03).length;
+      if (agree >= 3 && agree >= moves.length * 0.6 && Math.hypot(mx, mz) < 0.25) this.floorMove = { x: mx, z: mz };
+    }
+    // (how fast the phone is moving over the floor, m/s: while you walk or lean, the lens and delay are learned more
+    // slowly; not stopped outright, since a wrong lens or delay can itself look like a little movement)
+    this.pace = (this.pace || 0) * 0.85 + (this.floorMove && gap > 0 ? Math.hypot(this.floorMove.x, this.floorMove.z) / Math.max(gap, 1 / 60) : 0) * 0.15;
     this.stats = { matched: ms.length, anchors: this.anchors.length, visible: this.visible };
     if (ms.length >= 2) {
       // sideways drift: the median gap between where the anchors are and where the view puts them
       const ex = ms.map(m => m.ex).sort((u, v) => u - v)[ms.length >> 1];
       // a feature to the right of where it should be: the phone points further left than the gyroscope says
-      this.orient.corr += Math.atan(ex / this.focal()) * 0.5;
+      // Drift is slow (a gyroscope wanders a degree or so a minute), so the correction may only move slowly too: when
+      // you walk or lean, the room shifts in the picture (nearer things more), and followed at full speed that turned
+      // the whole view by several degrees, carrying Kiki off its spot. It's also measured while the phone is fairly
+      // still, where a small error in the camera delay can't pass for it.
+      const step = Math.atan(ex / this.focal()) * 0.5 / (1 + (this.spin / 0.25) ** 2), most = MAX_DRIFT * Math.max(1 / 60, Math.min(0.1, gap));
+      this.orient.corr += Math.max(-most, Math.min(most, step));
     }
-    if (fs.length >= 2) {
-      fs.sort((u, v) => u - v); const fm = fs[fs.length >> 1];
-      this.fEst = this.fEst ? this.fEst * 0.85 + fm * 0.15 : fm;
-      const fov = Math.max(35, Math.min(90, 2 * Math.atan((this.h / 2) / this.fEst) * 180 / Math.PI));
-      if (Math.abs(fov - this.camera.fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * 0.3; this.camera.updateProjectionMatrix(); }
-      if (this.frame % 60 === 0) localStorage.setItem(FOV_KEY, this.camera.fov.toFixed(2));
+    if (pairs.length >= 3 && this.spin > 0.2) this.measureLens(pairs, tA, 0.08 / (1 + (this.pace / 0.15) ** 2));
+    // more anchors where the view has too few (only while the view is locked and fairly still, so new ones start out right)
+    if (this.visible < WANT && this.frame % 6 === 0 && ((ms.length >= 2 && this.spin < 0.5) || this.visible === 0)) { this.q.copy(this.camera.quaternion); this.replenish(); }
+  }
+  /** The lens and the camera delay, from the picture itself. A spot seen now and a third of a second ago has moved in
+   *  the picture by how far the phone turned between the moments those two pictures were taken: how far it moved for
+   *  that turn gives the lens's field of view (a wider lens, less movement), and which moments' readings fit best gives
+   *  the delay (only while the phone's turning changes: starting, stopping, swinging back). Each is tried over a range
+   *  of values with the other as it stands, the best fit taken a little at a time; both settle over a few seconds of
+   *  moving the phone about and are remembered. (The lens used to be judged from sideways movement alone, which only
+   *  works with the phone held level: looking down at the floor it came out about ten degrees too wide.) */
+  measureLens(pairs, tA, rate) {
+    const O = this.orient, w2 = this.w / 2, h2 = this.h / 2, d = this.v;
+    const qc = (this.lqc || (this.lqc = new THREE.Quaternion())).setFromAxisAngle(new THREE.Vector3(0, 1, 0), O.corr);
+    const qP = this.lqP || (this.lqP = new THREE.Quaternion()), qN = this.lqN || (this.lqN = new THREE.Quaternion()), t = this.lq2 || (this.lq2 = new THREE.Quaternion());
+    // how far each pair's spot is from where a lens f and a turn put it (median over the pairs)
+    const miss = (f, rel) => {
+      const e = pairs.map(([, px, py, x, y], i) => { d.set((px - w2) / f, -(py - h2) / f, -1).applyQuaternion(rel[i]); return d.z < -1e-3 ? Math.hypot(w2 + f * d.x / -d.z - x, h2 - f * d.y / -d.z - y) : 99; });
+      e.sort((u, v) => u - v); return e[e.length >> 1];
+    };
+    // each pair's turn (as the camera saw it) if the delay were c
+    const turns = c => { qN.copy(qc).multiply(O.targetAt(tA - c * 1000, t)).invert(); return pairs.map(([t0]) => qN.clone().multiply(qP.copy(qc).multiply(O.targetAt(t0 - c * 1000, t)))); };
+    const pick = (vals, scores) => {
+      let k = 0; for (let i = 1; i < scores.length; i++) if (scores[i] < scores[k]) k = i;
+      if (scores[k] > 0.5 * Math.max(...scores) || Math.max(...scores) < 3) return null; // can't be told apart this time
+      let v = vals[k];
+      if (k > 0 && k < scores.length - 1) { const dd = scores[k - 1] - 2 * scores[k] + scores[k + 1]; if (dd > 0) v += (vals[1] - vals[0]) * Math.max(-0.5, Math.min(0.5, 0.5 * (scores[k - 1] - scores[k + 1]) / dd)); }
+      return { v, fit: scores[k] };
+    };
+    // the lens, with the delay as it stands
+    const rel = turns(O.lag), F = pick(FOVS, FOVS.map(v => miss(h2 / Math.tan(v * Math.PI / 360), rel)));
+    if (F && F.fit < FIT) {
+      this.camera.fov += (Math.max(40, Math.min(88, F.v)) - this.camera.fov) * rate; this.camera.updateProjectionMatrix();
+      if (++this.fovN % 40 === 0) localStorage.setItem(FOV_KEY, this.camera.fov.toFixed(2));
     }
-    // more anchors where the view has too few (only while the view is locked, so new ones start out right)
-    if (this.visible < WANT && this.frame % 6 === 0 && (ms.length >= 2 || this.visible === 0)) { this.q.copy(this.camera.quaternion); this.replenish(); }
+    // the delay, with the lens as it stands
+    const f = this.focal(), L = pick(LAGS, LAGS.map(c => miss(f, turns(c))));
+    if (L && L.fit < FIT) { O.lag += (L.v - O.lag) * rate; if (++this.lagN % 40 === 0) localStorage.setItem(LAG_KEY, O.lag.toFixed(3)); }
   }
 
   // ---------- the surface under Kiki (owner: "they need to find the nearest surface and remain there during the capture") ----------

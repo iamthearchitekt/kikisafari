@@ -14,6 +14,10 @@ import { $, hx, sfx, voice, pop, shake, toast, tuning, reducedMotion, settings, 
 import { liveStage } from './ui.js';
 
 const HAND = new THREE.Vector3(0, -0.12, -0.46), STONE_R = 0.04;
+// Kiki's height in a catch, metres (a Rare: Commons are smaller, Legendaries bigger). Owner: "make the Kikis appear a
+// little larger overall in the AR world, not super huge but a little bigger" (it was 0.42). What you aim at, and the
+// portal that swallows Kiki, grow with it.
+const KIKI_H = 0.52, GROW = KIKI_H / 0.42;
 
 export class Encounter {
   constructor(app, thing, onDone, { starter = false } = {}) {
@@ -47,12 +51,12 @@ export class Encounter {
     // No motion sensors (stand-in or a computer): tilt the view down to Kiki.
     if (!o.have || o.locked) o.pitch = -Math.atan2(EYE - 0.25, d) - 0.06; // Kiki a little above the middle, clear of the stone in your hand
     // (this one's own size varies a little, never enough to look like a bigger kind)
-    this.kiki = makeKiki(this.v.id, 0.42 * C.individualSize(this.rec.h, this.v.cm), !!this.rec.sparkle); this.kiki.position.copy(this.home); this.group.add(this.kiki);
+    this.kiki = makeKiki(this.v.id, KIKI_H * C.individualSize(this.rec.h, this.v.cm), !!this.rec.sparkle); this.kiki.position.copy(this.home); this.group.add(this.kiki);
     this.kiki.rotation.y = Math.atan2(-this.home.x, -this.home.z);
     this.motion = new KikiMotion(this.kiki, reducedMotion);
     this.scale = this.kiki.scale.x;
     if (this.app.arOn) this.kiki.userData.shadow.material.opacity = 0.6; // a darker shadow so Kiki sits on the floor in the camera picture
-    this.portal = makePortal(0.62); this.group.add(this.portal);
+    this.portal = makePortal(0.62 * GROW); this.group.add(this.portal);
     this.stone = makeRuneStone(STONE_R, this.stoneId); this.group.add(this.stone);
     this.recolor();
     this.kiki.scale.setScalar(0.0001);
@@ -124,13 +128,20 @@ export class Encounter {
   followSurface() {
     if (!this.liveAR()) return;
     const vl = this.app.world.vlock;
-    if (!this.surfaceN || (vl.surf && vl.surf.lost > 60)) { this.reanchor(); if (!this.surfaceN) return; }
-    const r = vl.trackSurface(); if (!r) return;
-    const at = this.floorAt(r.x, r.y, 0.25, 6); if (!at) return; // (you may walk right up to Kiki, or back off)
-    // where Kiki's feet are now in the world (the whole scene may be carried along during the capture, see below)
-    const d = at.sub(this.home).sub(this.group.position); d.y = 0;
-    if (d.length() > 0.8) return; // a jump that big is a mismatch, not you moving
-    d.multiplyScalar(0.7);
+    if (!this.surfaceN || (vl.surf && vl.surf.lost > 60)) this.reanchor();
+    const r = this.surfaceN ? vl.trackSurface() : null, fm = vl.takeFloorMove();
+    let d;
+    if (r) {
+      const at = this.floorAt(r.x, r.y, 0.25, 6); if (!at) return; // (you may walk right up to Kiki, or back off)
+      // where Kiki's feet are now in the world (the whole scene may be carried along during the capture, see below)
+      d = at.sub(this.home).sub(this.group.position); d.y = 0;
+      if (d.length() > 0.8) return; // a jump that big is a mismatch, not you moving
+      d.multiplyScalar(0.7);
+    } else if (fm) {
+      // Kiki's own spot can't be seen (it's at the edge of the picture, or you're walking up to it): the rest of the
+      // floor shows how the phone moved, and Kiki stays on its spot by that
+      d = new THREE.Vector3(fm.x, 0, fm.z); vl.shiftSurface(fm.x, fm.z);
+    } else return;
     // During the capture (stone, portal, wobbles on the ground) everything moves together with the surface: carry the
     // whole scene. Otherwise only Kiki's spot moves (the stone in your hand stays in your hand).
     if (this.state === 'resolving') { this.group.position.add(d); return; }
@@ -365,7 +376,7 @@ export class Encounter {
       this.vel.y -= tuning.gravity * dt; this.pos.addScaledVector(this.vel, dt);
       this.stone.position.copy(this.pos);
       this.stone.userData.body.rotation.set(this.flight * 12, this.flight * (this.spinThrow ? 24 : 3.5), 0);
-      const reach = tuning.hitRadius * (this.v.id === 'sprout' ? 0.78 : 1) + STONE_R;
+      const reach = tuning.hitRadius * GROW * (this.v.id === 'sprout' ? 0.78 : 1) + STONE_R;
       if (this.pos.distanceTo(this.center) <= reach) {
         // How close to Kiki's middle the stone was heading: 0 is dead centre, 1 is a graze. That's the throw bonus.
         const v = this.vel.clone().normalize(), off = this.center.sub(this.pos).cross(v).length();

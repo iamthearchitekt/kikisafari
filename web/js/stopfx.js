@@ -14,23 +14,24 @@ const VS = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }';
 const FS = `precision highp float;
 uniform vec2 uC; uniform float uR, uT, uCharge, uBurst, uSpin, uFade;
 float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); }
+// (noise that wraps round the circle, N cells a turn: plain noise of the angle leaves a seam on the left)
+float n(vec2 p, float N){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); float a = mod(i.x, N), b = mod(i.x + 1., N); return mix(mix(h(vec2(a, i.y)), h(vec2(b, i.y)), f.x), mix(h(vec2(a, i.y + 1.)), h(vec2(b, i.y + 1.)), f.x), f.y); }
 void main(){
   vec2 p = (gl_FragCoord.xy - uC) / uR; float r = length(p), a = atan(p.y, p.x);
   // ultraviolet: deep blue-violet, little red, so screen-blending over the purple sky never turns pink
   vec3 uv = vec3(.36, .02, 1.), violet = vec3(.46, .2, 1.), blue = vec3(.22, .14, 1.), hot = vec3(.62, .52, 1.), white = vec3(.8, .8, 1.);
   // spiral arms of mist winding round the stone, turning with it
-  float sw = a + uSpin * .8 - log(r + .05) * 2.4;
+  float sw = a + mod(uSpin * .8, 6.2831853) - log(r + .05) * 2.4;
   float arms = pow(.5 + .5 * sin(sw * 3.), 5.);
-  float mist = n(vec2(sw * 1.6, r * 3. - uT * .7)) * .75 + n(vec2(sw * 3.2, r * 6. + uT * 1.1)) * .45;
+  float mist = n(vec2(sw * 10. / 6.2831853, r * 3. - uT * .7), 10.) * .75 + n(vec2(sw * 20. / 6.2831853, r * 6. + uT * 1.1), 20.) * .45;
   float around = smoothstep(2.8, .95, r) * smoothstep(.55, .98, r);
-  vec3 col = mix(mix(uv, blue, .5 + .5 * sin(sw * .5 - uT)), violet, .5 + .5 * sin(sw + uT)) * arms * mist * around * (.22 + 1.6 * uCharge);
+  vec3 col = mix(mix(uv, blue, .5 + .5 * sin(sw * 2. - uT)), violet, .5 + .5 * sin(sw + uT)) * arms * mist * around * (.22 + 1.6 * uCharge);
   col += uv * smoothstep(3.5, .8, r) * .16 * uCharge; // an ultraviolet haze filling the screen as it builds
   // the stone's rim, a ring of UV light that brightens as it charges, with runes of light chasing round it
   float rim = exp(-pow((r - 1.) * 13., 2.)) * (.25 + 1.7 * uCharge) * (.65 + .35 * sin(a * 12. - uSpin * 3.));
   col += mix(violet, hot, .5 + .5 * sin(a * 6. + uSpin)) * rim;
   // sparkles drifting outwards
-  vec2 g = vec2(a * 9. / 6.2831853, r * 6. - uT * (.5 + 1.4 * uCharge)); vec2 gi = floor(g); float s = h(gi); vec2 gf = fract(g) - .5;
+  vec2 g = vec2((a + 3.14159265) * 9. / 6.2831853, r * 6. - uT * (.5 + 1.4 * uCharge)); // (whole cells round the circle) vec2 gi = floor(g); float s = h(gi); vec2 gf = fract(g) - .5;
   col += white * smoothstep(.09, 0., length(gf)) * step(.8, s) * (.55 + .45 * sin(uT * 7. + s * 30.)) * smoothstep(3.2, 1.05, r) * uCharge * 1.3;
   // the climax: a flash from the centre, a shockwave racing out, rays
   if (uBurst >= 0.) {

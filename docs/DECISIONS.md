@@ -746,3 +746,38 @@ be a little more energetic."
 - Rune spin: a snappier launch (a flash, a jolt, a buzz and a whoosh), a faster top speed with a flutter, the stone
   shuddering and pulsing while it's going fast, a second surge as it peaks, more ticks (one each 30°), a harder
   rumble at the end and a bigger climax (a heavier buzz, a bigger shake).
+
+## 46. AR lock that holds when you move the phone; no seam in the swirl; no flash of another Kiki; bigger Kikis (owner)
+
+Owner: "Once Kiki's circle finds a surface they don't stay locked there when I move my phone. There's a weird break
+line in the swirl on the title screen, and when I catch a Kiki I see a weird flash transition where I see another Kiki
+for a split second. Also make the Kikis appear a little larger overall in the AR world, not super huge but a little
+bigger."
+- The camera picture is late. A phone's camera picture reaches the screen roughly a tenth of a second after it was
+  taken; the gyroscope is almost instant. Kiki was drawn for where the phone points now, over a picture of where it
+  pointed a moment ago, so whenever the phone moved Kiki slid across the floor and back. Worse, the tracking compared
+  the late picture with the latest reading, took the gap for the phone moving, and pushed Kiki off its spot. Now, with
+  the camera on, the 3D view is drawn as the phone was held when the picture on screen was taken (a short history of
+  gyroscope readings; world.js Orientation), and all the tracking works on that same moment.
+- The delay and the lens are measured on the phone from the picture itself and remembered (vtrack.js measureLens):
+  a spot seen now and a third of a second ago has moved by how far the phone turned between those two moments; the lens
+  is how far it moved for that turn, the delay is which moments fit. Learned only when turning alone explains the
+  movement (walking, which shifts near things more than far ones, can't fit) and more slowly while you're moving. The old
+  lens estimate only worked with the phone held level: looking down at the floor, as you do in a catch, it came out
+  about twenty degrees too wide (69° read as 88–90°), which also made Kiki slide when you panned.
+- Drift correction may only move slowly (0.6° a second; a gyroscope wanders about a degree a minute): when you walk or
+  lean, the room shifts in the picture, and followed at full speed it turned the whole view by several degrees.
+- When Kiki's own patch of floor can't be followed (at the edge of the picture, or as you walk up to it), the rest of
+  the floor in view shows how the phone moved over it, and Kiki keeps its spot by that.
+- Tested with a simulated room filmed by a camera running 40–170 ms late at 30 frames a second (scratch harness):
+  brisk pans averaged 2–4 px from the true spot (was 13.5–26 px, worst over 100 px); walking 5–13 px on rugs and carpet
+  (was 16–99 px); wood floors while walking are still the hardest case (83 px, was 123 px); held still, under 1 px.
+- The swirl's seam: its noise was looked up by angle, and the angle jumps from half a turn to minus half a turn on the
+  left, so the pattern broke along a straight line there. The noise now wraps round the circle (the same in the supply
+  stop's spin, which had the same seam and a half-turn colour wave).
+- The flash: every 3D panel (the caught screen, a Kiki's page, battles, hatching) shares one canvas, and it still held
+  its last picture, another Kiki, until the new scene had drawn, which waits for the new Kiki to be built. It's wiped and
+  hidden until then.
+- Size: Kikis in a catch are about a quarter bigger (0.42 m to 0.52 m for a Rare; Commons smaller, Legendaries bigger,
+  as before), and the target you hit and the portal that swallows Kiki grow with them; Kikis seen in the AR world view
+  too (0.6 m to 0.72 m).

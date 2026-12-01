@@ -6,7 +6,7 @@ import { OsmArea, WorldData, placeLandmarks, overpassQuery, DATA_CELL } from './
 import { tilesFor } from './tiles.js';
 import { makeKiki, KikiMotion, makeRuneStone, makeCircle, makeBeam, Sparkles } from './art.js';
 import { meadow } from './meadow.js';
-import { VisualLock } from './vtrack.js';
+import { VisualLock, LAG_KEY } from './vtrack.js';
 import { $, toast, hx, sfx, debug, reducedMotion, fmtDist, view } from './services.js';
 import { goneSet, STOP_COOLDOWN, keeperTeam, raidAt, levelOf, FACTIONS } from './rules.js';
 
@@ -80,9 +80,21 @@ export function eventQuat(e, out) {
   return out.setFromEuler(eu).multiply(q1).multiply(new THREE.Quaternion().setFromAxisAngle(zee, -screenAngle() * Math.PI / 180));
 }
 const CALIB_SAMPLES = 30;
+// The camera picture is always a little late (owner: "once Kiki's circle finds a surface they don't stay locked there
+// when I move my phone"). A phone's camera picture reaches the screen roughly a tenth of a second after it was taken,
+// while the gyroscope is almost instant. Drawn with the gyroscope's latest reading, Kiki ran ahead of the picture
+// whenever the phone moved (sliding across the floor and back), and the tracking, which compared the late picture with
+// the latest reading, mistook that gap for the phone moving and pushed Kiki off its spot. With the camera picture on,
+// the 3D view is drawn as the phone was held when the picture on screen was taken: a short history of the gyroscope's
+// readings is kept, and the delay is measured on the phone from the picture itself (vtrack.js) and remembered.
+const HIST_MS = 1000;
 export class Orientation {
   constructor(camera) {
     this.camera = camera; this.target = new THREE.Quaternion(); this.have = false; this.offset = 0; this.offsetSet = false;
+    this.hist = []; this.clock = () => performance.now(); this.cur = this.target; this.tq = new THREE.Quaternion(); this.tq2 = new THREE.Quaternion();
+    const saved = +localStorage.getItem(LAG_KEY); this.lag = saved >= 0 && saved < 0.3 && localStorage.getItem(LAG_KEY) != null ? saved : 0.09; // (seconds)
+    this.delayed = false; // the camera picture is on screen: draw the view as it was when the picture was taken
+    this.frameT = 0;      // when the picture on screen was taken (ms on this.clock), 0 when not known
     this.yaw = 0; this.pitch = -0.12; // drag-to-look fallback
     this.locked = false; // AR off: a fixed view, the phone's motion is ignored
     this.relQ = new THREE.Quaternion(); this.absQ = new THREE.Quaternion(); this.haveRel = false; this.firstAbsAt = 0;
@@ -98,10 +110,10 @@ export class Orientation {
         else {
           // a phone with no gyroscope-only orientation: use the compass one (its frame is north already)
           this.firstAbsAt ||= performance.now();
-          if (performance.now() - this.firstAbsAt > 500) { this.target.copy(this.absQ); this.have = true; this.offset = 0; this.offsetSet = true; this.calibrating = false; }
+          if (performance.now() - this.firstAbsAt > 500) { this.target.copy(this.absQ); this.have = true; this.offset = 0; this.offsetSet = true; this.calibrating = false; this.remember(); }
         }
       } else {
-        eventQuat(e, this.relQ); this.target.copy(this.relQ); this.have = this.haveRel = true;
+        eventQuat(e, this.relQ); this.target.copy(this.relQ); this.have = this.haveRel = true; this.remember();
         if (typeof e.webkitCompassHeading === 'number') { // iPhone: the compass comes with the gyroscope's event
           this.compass = e.webkitCompassHeading;
           const acc = e.webkitCompassAccuracy;
@@ -128,9 +140,28 @@ export class Orientation {
   get facing() { return this.compass != null && !this.locked ? this.compass : this.heading; }
   /** True compass heading of the camera. */
   get heading() { return norm(this.rawHeading(this.camera.quaternion) + this.offset); }
+  /** Keep this reading (with when it came) for drawing the view as it was a moment ago. */
+  remember() {
+    const t = this.clock(), q = this.target, h = this.hist;
+    if (h.length && t <= h[h.length - 1][0]) h.pop(); // (two readings at once: keep the newer)
+    h.push([t, q.x, q.y, q.z, q.w]);
+    while (h.length > 2 && t - h[1][0] > HIST_MS) h.shift();
+  }
+  /** The gyroscope's orientation at time t (ms on this.clock), between the two readings round it. */
+  targetAt(t, out) {
+    const h = this.hist; if (!h.length) return out.copy(this.target);
+    let i = h.length - 1; while (i > 0 && h[i][0] > t) i--;
+    const a = h[i]; out.set(a[1], a[2], a[3], a[4]);
+    if (i < h.length - 1 && t > a[0]) { const b = h[i + 1]; out.slerp(this.tq2.set(b[1], b[2], b[3], b[4]), (t - a[0]) / (b[0] - a[0])); }
+    return out;
+  }
+  /** When the picture on screen was taken (ms on this.clock). */
+  pictureTime() { const now = this.clock(); return this.frameT && now - this.frameT < 400 ? this.frameT : now - this.lag * 1000; }
   update(dt) {
-    // no smoothing: any lag makes objects trail behind the picture while you turn (the sensors are already smooth)
-    if (this.have && !this.locked) this.camera.quaternion.copy(this.qc.setFromAxisAngle(Y_UP, this.corr).multiply(this.target));
+    // no smoothing: any lag makes objects trail behind the picture while you turn (the sensors are already smooth);
+    // with the camera picture on, the view is the one the picture was taken from (see above)
+    this.cur = this.delayed && this.hist.length ? this.targetAt(this.pictureTime(), this.tq) : this.target;
+    if (this.have && !this.locked) this.camera.quaternion.copy(this.qc.setFromAxisAngle(Y_UP, this.corr).multiply(this.cur));
     else this.camera.quaternion.setFromEuler(new THREE.Euler(this.pitch, this.yaw, 0, 'YXZ'));
   }
   drag(dx, dy) { if (this.have && !this.locked) return; this.yaw -= dx * 0.005; this.pitch = Math.max(-1.2, Math.min(0.8, this.pitch - dy * 0.005)); }
@@ -244,7 +275,7 @@ export class WorldView {
     this.root = new THREE.Group(); this.scene.add(this.root);
     this.sparkles = new Sparkles(this.scene);
     this.orient = new Orientation(this.camera);
-    this.vlock = new VisualLock(this.orient, this.camera); // AR: pins the view to the camera picture (no drift)
+    this.vlock = new VisualLock(this.orient, this.camera, EYE); // AR: pins the view to the camera picture (no drift)
     this.views = new Map(); this.things = []; this.nextPlan = 0; this.labels = new Map();
     this.ground = null; this.time = 0;
   }
@@ -313,7 +344,7 @@ export class WorldView {
   make(t) {
     let g;
     if (t.kind === 'kiki') {
-      g = new THREE.Group(); const k = makeKiki(t.variant.id, 0.6); g.add(k);
+      g = new THREE.Group(); const k = makeKiki(t.variant.id, 0.72); g.add(k); // (a little bigger: owner, see encounter.js KIKI_H)
       const beam = makeBeam(7, 0.22, C.RARITY[t.variant.rarity].main, 0.45); beam.position.y = 0.3; g.add(beam);
       g.userData = { kiki: k, motion: new KikiMotion(k, reducedMotion), beam };
     } else if (t.kind === 'stop') {

@@ -1059,12 +1059,14 @@ export function makePortal(size = 1) {
     vertexShader: 'varying vec2 uv2; void main(){ uv2 = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `uniform float t, pull, speed, k; varying vec2 uv2;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+      // (noise that wraps round the circle: N cells a turn. Plain noise of the angle jumped where the angle goes from
+      // half a turn to minus half a turn, a straight seam across the swirl; owner: "a weird break line in the swirl")
+      float n(vec2 p, float N){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); float a = mod(i.x, N), b = mod(i.x + 1., N); return mix(mix(h(vec2(a, i.y)), h(vec2(b, i.y)), f.x), mix(h(vec2(a, i.y + 1.)), h(vec2(b, i.y + 1.)), f.x), f.y); }
       void main(){
         vec2 c = uv2*2.-1.; float r = length(c); if (r > 1.) discard;
-        float ang = atan(c.y, c.x), sw = ang + log(r + .035) * (2.4 + pull * .9) - t * speed;
+        float ang = atan(c.y, c.x), sw = ang + log(r + .035) * (2.4 + pull * .9) - mod(t * speed, 6.2831853);
         float arms = pow(.5 + .5 * sin(sw * 3.), 2.2);
-        float grain = n(vec2(sw * 2.4, r * 6. - t * speed * .7)), streak = pow(.5 + .5 * sin(sw * 9. + grain * 3.2), 6.);
+        float grain = n(vec2(sw * 15. / 6.2831853, r * 6. - t * speed * .7), 15.), streak = pow(.5 + .5 * sin(sw * 9. + grain * 3.2), 6.);
         float fade = smoothstep(1., .5, r), halo = smoothstep(1., .3, r) * .5, eye = smoothstep(.0, .45, r), core = pow(max(0., 1. - r * 2.6), 3.);
         vec3 deep = vec3(.05, .01, .16), purple = vec3(.5, .07, 1.), pink = vec3(1., .38, .88), cyan = vec3(.4, .86, 1.);
         vec3 col = mix(deep, purple, eye * (.3 + arms * .7));
