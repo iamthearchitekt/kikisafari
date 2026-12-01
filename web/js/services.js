@@ -38,6 +38,8 @@ function buzz(pattern) {
     else { iosTap(); let t = p[0] + (p[1] || 0); for (let i = 2; i < p.length; i += 2) { setTimeout(iosTap, t); t += p[i] + (p[i + 1] || 0); } }
   } catch (e) {}
 }
+/** A buzz pattern of its own (ms on, off, on…); a light tap on iPhone. */
+export const vibe = pattern => buzz(pattern);
 export const hx = {
   tick: () => buzz(6), light: () => buzz(10), medium: () => buzz(22), heavy: () => buzz(40),
   success: () => buzz([18, 70, 36]), warning: () => buzz([40, 80, 40]), error: () => buzz([60, 50, 60, 50, 90]),
@@ -70,6 +72,8 @@ const NOTES = {
   suck: [['triangle', 900, 180, .7, .7]], seal: [['square', 520, 1040, .08, .5], ['triangle', 1040, 1040, .12, .5]],
   wobble: [['triangle', 230, 150, .13, 1], ['noise', 0, 0, .03, .25]], burst: [['square', 1047, 1047, .06, .6], ['square', 1319, 1319, .06, .6], ['square', 1568, 1568, .06, .6], ['square', 2093, 2093, .18, .6]],
   stamp: [['noise', 0, 0, .04, .5], ['square', 160, 110, .12, .8]], count: [['square', 2000, 2000, .015, .3]], breakout: [['square', 700, 300, .22, .6]],
+  rise: [['triangle', 180, 260, .6, .5], ['triangle', 260, 520, 1.2, .55], ['triangle', 520, 900, 1.6, .6]], // the stone winding up
+  climax: [['noise', 0, 0, .05, .5], ['triangle', 523, 523, .06, .7], ['triangle', 784, 784, .06, .7], ['triangle', 1047, 1047, .06, .7], ['triangle', 1568, 1568, .07, .7], ['square', 2093, 2093, .4, .45]],
   bounce: [['triangle', 320, 190, .09, 1]], fizzle: [['noise', 0, 0, .3, .35]], pickup: [['square', 784, 784, .05, .5], ['square', 1175, 1175, .05, .5], ['square', 1568, 1568, .1, .5]],
 };
 export function sfx(name, vol = 0.5, pitch = 1) {

@@ -695,27 +695,50 @@ const CROWNS = {
   },
 
 
+  // Evergreen Kiki: a little fir: four drooping tiers with wavy, snow-dusted edges, fairy lights spiralling round it
+  // (they glow) and a shining star on top.
   evergreen(look, R, Y) {
-    const parts = [at(cyl(0.1, 0.14, 0.3, 0x6b4426, 10), 0, Y + 0.1, 0)];
-    [[0.62, 0.55, 0.32], [0.5, 0.5, 0.62], [0.38, 0.45, 0.9], [0.24, 0.4, 1.16]].forEach(([r, h, y]) => parts.push(at(vgrad(new THREE.ConeGeometry(r, h, 12), look.tip, look.leaf, -h / 2, -h / 2 + 0.12), 0, Y + y, 0)));
-    parts.push(at(starGeo(0.1, 0xffe14a), 0, Y + 1.36, 0));
+    const parts = [at(cyl(0.09, 0.13, 0.32, 0x6b4426, 10), 0, Y + 0.08, 0)];
+    [[0.64, 0.52, 0.24], [0.52, 0.48, 0.54], [0.4, 0.44, 0.82], [0.27, 0.4, 1.08]].forEach(([r, h, y], i) => {
+      const g = latheOf([[0, h], [r * 0.32, h * 0.66], [r * 0.7, h * 0.3], [r, 0.03], [r * 0.96, -0.03], [r * 0.6, 0.05], [0, 0.09]], 56), p = g.attributes.position;
+      for (let k = 0; k < p.count; k++) { const x = p.getX(k), z = p.getZ(k), rr = Math.hypot(x, z), a = Math.atan2(z, x); p.setY(k, p.getY(k) - 0.06 * smooth(0.55 * r, r, rr) * (0.5 + 0.5 * Math.sin(a * 9 + i * 1.3))); }
+      g.computeVertexNormals();
+      parts.push([paint(g, (x, yy, z) => { const rr = Math.hypot(x, z), a = Math.atan2(z, x), edge = smooth(0.62 * r, 0.98 * r, rr), up = yy > 0.0;
+        const c = C(look.leaf).lerp(C(look.tip), smooth(0, h, yy) * 0.35).multiplyScalar(0.8 + 0.25 * edge + 0.06 * Math.sin(a * 18));
+        return up && edge > 0.35 && Math.sin(a * 9 + i * 1.3) > -0.2 ? c.lerp(C(0xf4fbff), smooth(0.35, 0.9, edge) * 0.8) : c; }), M4(0, Y + y, 0, 0, i * 0.5, 1, 1, 1)]);
+    });
+    const lights = [0xfff27a, 0x7fe8ff, 0xff9ad5, 0xffffff];
+    for (let k = 0; k < 14; k++) { const t = k / 13, a = t * Math.PI * 4.6 + 0.4, yy = Y + 0.3 + t * 0.92, rr = 0.6 * (1 - t * 0.72) + 0.02; parts.push([sphere(0.032, lights[k % 4], 10, 8), new THREE.Matrix4().setPosition(Math.cos(a) * rr, yy, Math.sin(a) * rr), 'glow']); }
+    parts.push([puffyStar(0.13, 0xffd23f, 0xfff6c8, 0.6), M4(0, Y + 1.5, 0, 0, 0, 1, 1, 1), 'glow']);
     return parts;
   },
 
 
 
 
+
+  // Flurry Kiki: a crystal snowflake: six bevelled arms with branches and a hexagonal heart, ice-white to blue,
+  // standing on one point on its head, and two little flakes drifting beside it.
   snow(look, R, Y) {
-    const parts = [], cy = Y + 0.5, ice = C(look.c1).lerp(C(look.c2), 0.25).getHex();
-    for (let i = 0; i < 6; i++) {
-      const a = i / 6 * Math.PI * 2, arm = new THREE.Group();
-      const rot = (x, y) => [Math.cos(a) * x - Math.sin(a) * y, Math.sin(a) * x + Math.cos(a) * y];
-      const [x, y] = rot(0, 0.24); parts.push([solid(new THREE.BoxGeometry(0.07, 0.48, 0.06), ice), M4(x, cy + y, 0, 0, 0, 1, 1, 1).multiply(new THREE.Matrix4().makeRotationZ(a))]);
-      for (const s of [-1, 1]) { const [bx, by] = rot(s * 0.08, 0.34); parts.push([solid(new THREE.BoxGeometry(0.05, 0.17, 0.05), look.c1), M4(bx, cy + by, 0, 0, 0, 1, 1, 1).multiply(new THREE.Matrix4().makeRotationZ(a - s * 0.8))]); }
-    }
-    parts.push(at(sphere(0.09, look.c1), 0, cy, 0)); parts.push(at(cyl(0.05, 0.08, 0.25, ice, 8), 0, Y + 0.08, 0));
+    const flake = size => {
+      const out = [], arm = (len, w) => { const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(w * 0.32, len); sh.lineTo(0, len + w * 0.7); sh.lineTo(-w * 0.32, len); sh.closePath();
+        const g = new THREE.ExtrudeGeometry(sh, { depth: w * 0.45, bevelEnabled: true, bevelThickness: w * 0.22, bevelSize: w * 0.16, bevelSegments: 2, curveSegments: 1 }); g.translate(0, 0, -w * 0.225);
+        return paint(g, (x, y) => C(look.c1).lerp(C(look.c2), smooth(0, len * 1.1, y) * 0.75).multiplyScalar(0.92 + 0.12 * smooth(-w, w, x))); };
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2, rz = m => new THREE.Matrix4().makeRotationZ(a).multiply(m);
+        out.push([arm(0.5 * size, 0.09 * size), rz(new THREE.Matrix4())]);
+        for (const [at0, len, sp] of [[0.5, 0.2, 0.95], [0.78, 0.12, 0.95]]) for (const sg of [-1, 1])
+          out.push([arm(len * size, 0.06 * size), rz(new THREE.Matrix4().makeTranslation(0, at0 * 0.5 * size, 0).multiply(new THREE.Matrix4().makeRotationZ(sg * sp)))]);
+      }
+      const hex = new THREE.CylinderGeometry(0.13 * size, 0.13 * size, 0.07 * size, 6); hex.rotateX(Math.PI / 2);
+      out.push([paint(hex, (x, y) => C(0xffffff).lerp(C(look.c2), smooth(0, 0.13 * size, Math.hypot(x, y)) * 0.4)), new THREE.Matrix4()]);
+      return out;
+    };
+    const s0 = 1, parts = moveParts(flake(s0), M4(0, Y + 0.08 + 0.55 * s0, 0.02, 0, 0.35, 1, 1, 1).multiply(rotZ(Math.PI / 6 + Math.PI / 2)));
+    parts.push(...moveParts(flake(0.34), M4(-0.5, Y + 0.42, 0.16, 0, -0.4, 1, 1, 1).multiply(rotZ(0.3))), ...moveParts(flake(0.26), M4(0.5, Y + 0.86, -0.04, 0, 0.6, 1, 1, 1).multiply(rotZ(-0.2))));
     return parts;
   },
+
   icicle(look, R, Y) {
     const cap = new THREE.SphereGeometry(0.6, 28, 12, 0, Math.PI * 2, 0, Math.PI * 0.42); cap.scale(1, 0.55, 1);
     const parts = [at(solid(cap, look.c1), 0, Y - 0.08, 0)];
@@ -729,12 +752,13 @@ const CROWNS = {
       const centre = i === 0, a = centre ? 0 : (i - 1) / (n - 1) * Math.PI * 2, h = centre ? 1.0 : R(0.55, 0.7), d = centre ? 0 : 0.3;
       const g = flameGeo(h, 0.26, look.c1, look.c2, R(-0.15, 0.15)), inner = flameGeo(h * 0.6, 0.12, look.c2, 0xfff6c8, 0);
       const m = M4(Math.cos(a) * d, Y - 0.06, Math.sin(a) * d, 0, 0, 1, 1, 1).multiply(new THREE.Matrix4().makeRotationAxis(V3(Math.sin(a), 0, -Math.cos(a)), centre ? 0 : -0.3));
-      parts.push([g, m], [inner, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.02, 0.08))]);
+      parts.push([g, m], [inner, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.02, 0.08)), 'glow']); // the hot heart of the flame glows
     }
+    for (let i = 0; i < 4; i++) { const a = i * 1.9 + 0.5, r = 0.18 + (i % 2) * 0.16; parts.push([sphere(0.022 + (i % 2) * 0.012, i % 2 ? look.c2 : 0xfff6c8, 8, 6), new THREE.Matrix4().setPosition(Math.cos(a) * r, Y + 0.78 + i * 0.12, Math.sin(a) * r * 0.6), 'glow']); } // sparks
     return parts;
   },
   bonfire(look, R, Y) {
-    const parts = CROWNS.flame({ ...look, c3: 7 }, R, (Y + 0.1) / 1.2).map(([g, m]) => [g, m.premultiply(new THREE.Matrix4().makeScale(1.2, 1.2, 1.2))]);
+    const parts = CROWNS.flame({ ...look, c3: 7 }, R, (Y + 0.1) / 1.2).map(([g, m, t]) => [g, m.premultiply(new THREE.Matrix4().makeScale(1.2, 1.2, 1.2)), t]);
     for (let i = 0; i < 3; i++) parts.push([paint(new THREE.CylinderGeometry(0.07, 0.07, 0.9, 8), (x, y) => C(look.c3).multiplyScalar(Math.abs(y) > 0.4 ? 1.4 : 1)), M4(0, Y + 0.08, 0, 0, i / 3 * Math.PI, 1, 1, 1).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2))]);
     return parts;
   },
@@ -748,6 +772,8 @@ const CROWNS = {
   bolt(look, R, Y) {
     const n = look.c3 || 1, parts = [];
     for (let i = 0; i < n; i++) { const side = n === 1 ? 0 : (i - (n - 1) / 2), h = side === 0 ? 1.0 : 0.7; parts.push([boltGeo(h, look.c1, look.c2), M4(side * 0.32, Y - 0.05, side * -0.05, 0, side * 0.5, 1, 1, 1).multiply(new THREE.Matrix4().makeRotationZ(-side * 0.45))]); }
+    // electric sparks crackling round them (they glow)
+    for (let i = 0; i < 6 + n * 2; i++) { const a = i * 2.3 + 0.4, r = 0.3 + (i % 3) * 0.12; parts.push([puffyStar(0.028 + (i % 2) * 0.016, 0xfff27a, 0xffffff, 0.6), M4(Math.cos(a) * r, Y + 0.25 + (i % 4) * 0.2, Math.sin(a) * r * 0.7, 0, a, 1, 1, 1), 'glow']); }
     return parts;
   },
   cloud(look, R, Y) {
@@ -760,14 +786,14 @@ const CROWNS = {
     const parts = [];
     for (const s of [-1, 1]) {
       const tip = V3(s * 0.42, Y + 0.72, 0.1), g = taperTube([V3(s * 0.12, Y - 0.05, 0), V3(s * 0.2, Y + 0.35, 0.05), V3(s * 0.34, Y + 0.6, 0.08), tip], 0.045, 0.03, () => C(look.c1), 20, 8);
-      parts.push([g, new THREE.Matrix4()], at(paint(new THREE.SphereGeometry(0.1, 14, 10), (x, y) => C(look.c2).lerp(C(0xffffff), smooth(0, 0.1, y) * 0.5)), tip.x, tip.y + 0.04, tip.z));
+      parts.push([g, new THREE.Matrix4()], [paint(new THREE.SphereGeometry(0.1, 16, 12), (x, y) => C(look.c2).lerp(C(0xffffff), smooth(-0.05, 0.1, y) * 0.6)), new THREE.Matrix4().setPosition(tip.x, tip.y + 0.04, tip.z), 'glow']); // firefly lights
     }
     return parts;
   },
   lantern(look, R, Y) {
     const parts = CROWNS.antenna({ ...look, c2: 0xfff27a }, R, Y), hx = 0.42, hy = Y + 0.46, hz = 0.12;
     parts.push(at(cyl(0.012, 0.012, 0.22, 0x3a2a1a, 4), hx, hy + 0.14, hz));
-    parts.push(at(paint(new THREE.SphereGeometry(0.2, 16, 12), (x, y) => C(look.c2).lerp(C(0xfff27a), smooth(-0.1, 0.15, -Math.abs(y) + 0.1))), hx, hy - 0.05, hz, 0, 0, 1, 1.15, 1));
+    parts.push([paint(new THREE.SphereGeometry(0.2, 20, 14), (x, y) => C(look.c2).lerp(C(0xfff6c8), smooth(-0.1, 0.15, -Math.abs(y) + 0.1))), M4(hx, hy - 0.05, hz, 0, 0, 1, 1.15, 1), 'glow']); // a lantern that shines
     parts.push(at(cyl(0.08, 0.1, 0.05, 0x3a2a1a, 10), hx, hy + 0.13, hz), at(cyl(0.1, 0.07, 0.05, 0x3a2a1a, 10), hx, hy - 0.23, hz));
     return parts;
   },
@@ -805,7 +831,7 @@ const CROWNS = {
 
 
 };
-const CROWN_SCALE = { acorn: 1, pebbles: 1, boulder: 1, wave: 1, toast: 1, icicle: 1.25, lotus: 1, lily: 1, evergreen: 1.2, oak: 1, tide: 1, sun: 1, mushroom: 1, cairn: 1, witch: 1, wizard: 1, comet: 1, jester: 1, castle: 1.35, mountain: 1, crescent: 1, starry: 1, aurora: 1 };
+const CROWN_SCALE = { acorn: 1, pebbles: 1, boulder: 1, wave: 1, toast: 1, icicle: 1.25, lotus: 1, lily: 1, evergreen: 1.1, snow: 1, oak: 1, tide: 1, sun: 1, mushroom: 1, cairn: 1, witch: 1, wizard: 1, comet: 1, jester: 1, castle: 1.35, mountain: 1, crescent: 1, starry: 1, aurora: 1 };
 /** A Kiki's crown: { main } lit like the rest of it, and { glow }: parts tagged 'glow' (a third entry in the part),
  *  drawn unlit so they shine (fairy lights, glowing spots, star bells, aurora ribbons). */
 function crownGeometry(id, look, key = id) {

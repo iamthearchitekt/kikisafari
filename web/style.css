@@ -417,8 +417,17 @@ body:has(.battle) .pop { top: auto; bottom: calc(var(--sab) + 150px); font-size:
 .stop-screen .hint-line { color: #e6dcff; text-shadow: 0 0 10px rgba(170,130,255,.8); }
 .stop-screen .disc { position: relative; width: min(72vw, 300px); border: none; box-shadow: none; background: none; margin: 14px auto 10px; }
 .stop-screen .disc::before { content: ''; position: absolute; inset: -14%; border-radius: 50%; background: radial-gradient(circle, rgba(190,140,255,.55) 0%, rgba(120,80,255,.25) 42%, transparent 68%); animation: auraPulse 3.4s ease-in-out infinite; pointer-events: none; }
-.stop-screen .disc::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; opacity: 0; box-shadow: 0 0 0 4px rgba(255,240,200,.9), 0 0 40px 18px rgba(255,214,120,.7); }
+.stop-screen .disc::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; opacity: 0; box-shadow: 0 0 0 4px rgba(236,214,255,.95), 0 0 40px 18px rgba(150,60,255,.8); }
 .stop-screen .disc.burst::after { animation: discBurst .9s ease-out; }
+/* the big spin (stopfx.js): an ultraviolet light show drawn over the screen (screen blend: it only adds light), the
+   sky dimming as the stone winds up, then the climax */
+.stop-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; z-index: 2; }
+.stop-screen .sky { transition: opacity .8s, filter .8s; }
+.stop-screen.charging .sky { opacity: .45; filter: saturate(1.6) hue-rotate(-10deg); transition-duration: 3s; }
+.stop-screen.charging .disc::before { animation-duration: .9s; opacity: 1; }
+.stop-screen.charging .core img { animation-duration: .6s; filter: drop-shadow(0 0 22px rgba(150, 60, 255, 1)) brightness(1.2); }
+.stop-screen.charging .hint-line, .stop-screen.charging .stop-tag { opacity: .25; transition: opacity .6s; }
+.stop-screen.climax .core img { filter: drop-shadow(0 0 30px rgba(190, 110, 255, 1)) brightness(1.5); transition: filter .3s; }
 .stop-screen .ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .stop-screen .ring.outer { animation: stopTurn 60s linear infinite; }
 .stop-screen .ring.inner { animation: stopTurn 34s linear infinite reverse; }

@@ -7,6 +7,7 @@ import { makeKiki, KikiMotion, dropShapes, portrait, OUTFITS, SKINS, Sparkles, m
 import { $, toast, panel, hx, sfx, voice, settings, reducedMotion, wait, fmtDist, fmtKm } from './services.js';
 import { openShop, openPrivacy } from './shop.js';
 import { setMusic } from './music.js';
+import { stopClimax } from './stopfx.js';
 import { premium, light } from './lux.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -455,12 +456,14 @@ export function stopPanel(app, t) {
   disc.onpointerup = e => {
     if (!x0) return; const dx = e.clientX - x0[0], dy = e.clientY - x0[1]; x0 = null;
     if (Math.hypot(dx, dy) < 40) return;
-    angle += (dx >= 0 ? 1 : -1) * 1080; disc.style.transition = 'transform 1.1s cubic-bezier(.15,.8,.3,1), filter 1.6s'; disc.style.transform = `rotate(${angle}deg)`;
-    disc.classList.remove('burst'); void disc.offsetWidth; disc.classList.add('burst'); // a flash of light rolls out from the stone
     sfx('throw', 0.4); hx.medium();
-    if (used || spun) return; spun = true; spin();
+    if (used || spun) { // already spun: just a turn of the stone
+      angle += (dx >= 0 ? 1 : -1) * 1080; disc.style.transition = 'transform 1.1s cubic-bezier(.15,.8,.3,1), filter 1.6s'; disc.style.transform = `rotate(${angle}deg)`;
+      disc.classList.remove('burst'); void disc.offsetWidth; disc.classList.add('burst'); return;
+    }
+    spun = true; spin(dx >= 0 ? 1 : -1);
   };
-  async function spin() {
+  async function spin(dir) {
     const now2 = now(), first = !p.visited[t.id];
     const roll = R.stopRoll(R.levelOf(p.xp)), got = R.addItems(p, roll);
     let xp = R.XP.stop + (first ? R.XP.newStop : 0), lines = [];
@@ -471,8 +474,12 @@ export function stopPanel(app, t) {
     if (Math.random() < 0.25) { const g = R.addItems(p, { gift: 1 }); if (g.gift) got.gift = (got.gift || 0) + 1; }
     if (egg) lines.push(`A ${egg.km} km egg! Put it in a nest from the menu.`);
     if (task) lines.push(`New task from Ranger Rue: ${task.text}`);
-    const ups = R.giveXp(p, xp); app.save(); app.refreshHud();
-    await wait(450); sfx('pickup', 0.55); hx.success(); setTimeout(() => disc.classList.add('used'), 2600); // glows a moment, then rests
+    const ups = R.giveXp(p, xp); app.save(); app.refreshHud(); // (saved straight away, even if the screen is closed mid-spin)
+    s.q('.hint-line').textContent = '';
+    // the long spin, the ultraviolet vortex winding up and the climax (stopfx.js); the loot bursts out at the peak
+    await new Promise(res => stopClimax(s.root, disc, { dir, reduced: reducedMotion(), onClimax: res }));
+    if (!s.root.isConnected) return;
+    sfx('pickup', 0.55); setTimeout(() => disc.classList.add('used'), 3200); // glows a while, then rests
     const full = Object.values(got).reduce((a, n) => a + n, 0) < Object.values(roll).reduce((a, n) => a + n, 0);
     const r = disc.getBoundingClientRect();
     for (const [id, n] of Object.entries(got)) for (let i = 0; i < Math.min(n, 3); i++) {
@@ -480,6 +487,7 @@ export function stopPanel(app, t) {
       const a = Math.random() * Math.PI * 2; requestAnimationFrame(() => requestAnimationFrame(() => { f.style.transform = `translate(${Math.cos(a) * 150}px, ${Math.sin(a) * 120 + 60}px) scale(1.2)`; f.style.opacity = '0'; }));
       setTimeout(() => f.remove(), 800);
     }
+    await wait(reducedMotion() ? 150 : 700); if (!s.root.isConnected) return; // the loot card once the flash has passed
     s.q('.hint-line').textContent = full ? 'Your bag is full! Discard some items to make room.' : 'Come back in 5 minutes for more.';
     s.q('.loot').innerHTML = `<div class="sticker" style="padding:8px 14px;text-align:left;max-width:380px;margin:0 auto">${Object.entries(got).map(([id, n]) => `<div class="got">${img('item:' + id, '', 128)}<span>${R.ITEMS[id].name}</span><span class="x">+${n}</span></div>`).join('')}${egg ? `<div class="got">${img('egg:' + egg.km, '', 128)}<span>${egg.km} km Egg</span><span class="x">+1</span></div>` : ''}
       <div class="got" style="justify-content:center;font-family:Lilita One;font-size:20px">+${R.XP.stop} XP${first ? ` · First visit +${R.XP.newStop} XP` : ''}</div>${lines.map(l => `<div class="unlock" style="text-align:center">${l}</div>`).join('')}</div>`;

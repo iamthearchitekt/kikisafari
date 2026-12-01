@@ -62,9 +62,9 @@ export const SPECIES = [
     blurb: 'Only seen on the longest day of the year, or through a Portal Surge. Its smile is warm enough to melt snow.', look: L({ body: 0xffb52e, crown: 'sun', c1: 0xffd000, c2: 0xff7a00, glow: 0xff9a00, belly: ['spiral', '#c96a00', '#fff27a'] }) },
   // ---------- Spark ----------
   { id: 'zap', no: 25, name: 'Zap Kiki', element: 'Spark', rarity: 'Common', weight: 8, habitats: ['Town'], boost: 2.5, outside: 0.5, family: 'zap', evolvesTo: 'volt', cost: 25, base: 59, shape: 'atk', cm: 35, kg: 0.4, egg: 2,
-    blurb: 'Gives everyone it hugs a tiny static zap. It always says sorry, and then does it again.', look: L({ body: 0xfff27a, crown: 'bolt', c1: 0xffc400, c2: 0xffffff }) },
+    blurb: 'Gives everyone it hugs a tiny static zap. It always says sorry, and then does it again.', look: L({ body: 0xfff27a, crown: 'bolt', c1: 0xffc400, c2: 0xfff4a8 }) },
   { id: 'volt', no: 26, name: 'Ridge Road Rider', element: 'Spark', rarity: 'Rare', weight: 0.5, habitats: ['Town'], boost: 2.5, outside: 0.3, family: 'zap', evolvesTo: 'thunderhead', cost: 50, base: 117, shape: 'atk', cm: 48, kg: 0.8,
-    blurb: 'Charges up by running laps around lampposts. Its crown crackles when it is excited, which is always.', look: L({ body: 0xffe14a, crown: 'bolt', c1: 0xffb000, c2: 0xffffff, c3: 3, belly: ['bolt', '#d68a00', '#fff8c0'] }) },
+    blurb: 'Charges up by running laps around lampposts. Its crown crackles when it is excited, which is always.', look: L({ body: 0xffe14a, crown: 'bolt', c1: 0xffb000, c2: 0xfff4a8, c3: 3, belly: ['bolt', '#d68a00', '#fff8c0'] }) },
   { id: 'thunderhead', no: 27, name: 'Thunderhead Kiki', element: 'Spark', rarity: 'Epic', weight: 0.1, habitats: ['Town'], boost: 2, outside: 0.3, family: 'zap', base: 166, shape: 'atk', cm: 64, kg: 1.7,
     blurb: 'Wears its own little storm cloud. The thunder sounds exactly like a giggle.', look: L({ body: 0xe8ecf6, crown: 'cloud', c1: 0xb8c0d8, c2: 0xffd000, belly: ['bolt', '#6a72a0', '#fff27a'] }) },
   { id: 'firefly', no: 28, name: 'Firefly Kiki', element: 'Spark', rarity: 'Common', weight: 6, habitats: ['Meadow', 'Woods'], boost: 2, outside: 0.5, nightBoost: 3, family: 'firefly', evolvesTo: 'lantern', cost: 25, base: 57, shape: 'bal', cm: 34, kg: 0.3, egg: 5,

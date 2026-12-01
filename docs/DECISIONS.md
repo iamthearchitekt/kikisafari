@@ -683,3 +683,22 @@ buddy. A Kiki's page is framed for the biggest Kiki of its family, so you see a 
 and when it evolves it grows in front of you. The caught screen frames each Kiki by its own height, crown and all, so
 a big Legendary is never cut off, and raid bosses are drawn a little smaller to make room for Legendaries' new size.
 The list's little pictures still fill their cards.
+
+## 43. The supply stop's climax; more Kiki refinement (owner)
+
+Owner: "make the circle supply stop animation happen longer, cause the phone to vibe and do a magical shader animation
+to make it climax … not purple and gold, purple ultraviolet"; "keep refining the Kikis".
+- Supply stop (stopfx.js): a swipe now sets the rune stone spinning for about 3.6 s (a hard start, then a long
+  slow-down), ticking (a click and a buzz) each time a rune passes, slower and slower, while an ultraviolet vortex winds
+  up round it: a WebGL shader over the screen, screen-blended so it only adds light, with spiral arms of violet mist
+  turning with the stone, a UV rim that brightens, sparkles drifting out and a haze filling the screen as the sky dims.
+  The last moments rumble harder and harder (Android); then the climax: a flash, an ultraviolet shockwave racing out,
+  rays, a heavy buzz, a chime, a shake, and the loot bursts out (its card appears once the flash has passed). The
+  afterglow fades and the shader is freed. Colours are deep blue-violet with little red, so screen-blending over the
+  purple sky never turns pink. The reward is saved at the swipe, so closing mid-spin loses nothing. Reduced motion: a
+  shorter spin, no shake. iPhones: Safari has no vibration API; the hidden-switch trick gives a tap only during the
+  player's own touch, so iPhones feel the swipe; Android feels every tick, the rumble and the climax.
+- Kikis: crowns can glow in more places: flame hearts and sparks (Ember, Blaze, Bonfire, Fire Circle Fred), electric
+  sparks round the bolts (Zap, Ridge Road Rider), Firefly Kiki's lights, Disco Den Dottie's lantern. Rebuilt: Flurry
+  Kiki's snowflake (a crystal flake with bevelled, branching arms and two little flakes beside it) and Evergreen Kiki
+  (a fir with four drooping, snow-dusted tiers, glowing lights spiralling round it and a shining star).
