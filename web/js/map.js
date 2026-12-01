@@ -257,7 +257,8 @@ export class StreetMap {
       if (t.distance > 400) continue; keep.add(t.id);
       let v = this.views.get(t.id);
       if (v && t.kind === 'kiki' && !!v.userData.hidden !== t.distance > C.VISIBLE + (v.userData.hidden ? 0 : 8)) { this.things.remove(v); dropShapes(v); this.views.delete(t.id); v = null; } // came into view (or left it)
-      if (!v) { v = this.makeThing(t); this.views.set(t.id, v); this.things.add(v); v.position.copy(this.local(t.where)); }
+      if (v && t.kind === 'kiki' && v.userData.sp !== t.variant.id) { this.things.remove(v); dropShapes(v); this.views.delete(t.id); v = null; } // (never show one Kiki and catch another)
+      if (!v) { v = this.makeThing(t); v.userData.sp = t.variant && t.variant.id; this.views.set(t.id, v); this.things.add(v); v.position.copy(this.local(t.where)); }
       v.userData.thing = t; v.position.lerp(this.local(t.where), 1 - Math.exp(-dt * 4));
       if (v.userData.motion) v.userData.motion.update(dt);
       if (v.userData.rustle) { // distant Kikis: a simpler tuft far off (over 150 m from you)

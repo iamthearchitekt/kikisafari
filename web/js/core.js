@@ -251,8 +251,13 @@ export const KIKI_CELL = 55, SPAWN_CHANCE = 0.6, VISIT_EVERY = 300, STOP_CELL = 
 export const WORLD_SEED = 'KIKISAFARI-1';
 
 /** Everything near the player: Kikis, supply stops and Rune Circles (real landmarks when map data is loaded). */
-export function nearby(me, now, { home = null, progress = null, caught = new Set(), data = null, range = NEARBY, boost = null, featured = null } = {}) {
+export function nearby(me, now, { home = null, progress = null, caught = new Set(), data = null, range = NEARBY, boost = null, featured = null, memo = null } = {}) {
   const mods = { boost, featured };
+  // A Kiki keeps the kind it first showed as, all session (owner: "when I go to capture a Kiki it switches to another").
+  // Its kind is worked out from its spot and the time, and from the habitat, weather and time of day there, and those
+  // can change while you look at it (the map data finishing loading, sunset, the weather): it mustn't turn into
+  // another Kiki on the way from the map to the catch.
+  kindMemo = memo;
   const list = [], date = new Date(now * 1000), mapped = !!(data && data.covers(me));
   for (const c of cellsAround(me, range, KIKI_CELL)) {
     const ctr = c.center;
@@ -292,9 +297,12 @@ export function nearby(me, now, { home = null, progress = null, caught = new Set
   for (const t of list) { t.distance = distance(me, t.where); t.bearing = bearing(me, t.where); }
   const kept = list.filter(t => t.kind === 'circle' ? t.distance <= CIRCLE_RANGE : t.distance <= range);
   kept.sort((a, b) => a.distance - b.distance);
+  kindMemo = null;
   return kept;
 }
+let kindMemo = null; // (set by nearby() for the time it runs)
 function addKiki(list, id, variantId, at, caught, boost) {
+  if (kindMemo) { if (kindMemo.has(id)) variantId = kindMemo.get(id); else kindMemo.set(id, variantId); }
   if (caught.has(id)) return;
   const v = variant(variantId);
   list.push({ kind: 'kiki', id, name: v.name, where: at, variant: v, boosted: !!(boost && boost.includes(v.element)) });

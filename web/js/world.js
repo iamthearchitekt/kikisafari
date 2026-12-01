@@ -280,7 +280,7 @@ export class WorldView {
     const home = debug.home ? JSON.parse(localStorage.getItem('kiki-home') || 'null') : null;
     const gone = goneSet(app.progress, now); for (const id of app.caught) gone.add(id);
     const m = app.mods ? app.mods() : {};
-    this.things = C.nearby(me, now, { home, progress: app.progress, caught: gone, data: app.osm.data, boost: m.boost, featured: m.featured });
+    this.things = C.nearby(me, now, { home, progress: app.progress, caught: gone, data: app.osm.data, boost: m.boost, featured: m.featured, memo: this.kinds || (this.kinds = new Map()) });
     if (app.extraThings && app.extraThings.length) { // the tutorial's starters
       for (const t of app.extraThings) { t.distance = C.distance(me, t.where); t.bearing = C.bearing(me, t.where); }
       this.things = [...app.extraThings, ...this.things.filter(t => t.kind !== 'kiki')].sort((a, b) => a.distance - b.distance);
@@ -302,7 +302,8 @@ export class WorldView {
       if (t.kind === 'circle' ? t.distance > 250 : t.distance > C.VISIBLE) continue;
       keep.add(t.id);
       let v = this.views.get(t.id);
-      if (!v) { v = this.make(t); this.views.set(t.id, v); v.position.copy(this.place(t.where)); }
+      if (v && t.kind === 'kiki' && v.userData.sp !== t.variant.id) { this.root.remove(v); this.views.delete(t.id); v = null; } // (never show one Kiki and catch another)
+      if (!v) { v = this.make(t); v.userData.sp = t.variant && t.variant.id; this.views.set(t.id, v); v.position.copy(this.place(t.where)); }
       v.userData.thing = t;
       if (t.kind === 'circle') { v.userData.setKeeper(t.raid ? t.raid.sp : t.variant.id); v.userData.setColor(t.raid ? 0xff2d8a : t.color || 0x7a00ff); v.userData.portal.userData.size = t.surge ? 2.8 : 1.9; v.userData.portal.userData.boost = t.surge ? 0.8 : 0; }
     }

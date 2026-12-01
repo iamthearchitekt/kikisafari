@@ -165,19 +165,29 @@ function skinMap(src, C) {
 }
 /** A hair piece's geometry for this head: any part that dips into the head (where this skull is fuller than the
  * mannequin's) is pushed back out over it, so the head never pokes through the hair. */
+const UNDERCUT_LINE = 0.2; // (head heights above the head's middle)
 function fittedHair(src, hairdo, o, toHead) {
   src.hairFit ||= {}; const key = hairdo + ':' + o.uuid; if (src.hairFit[key]) return src.hairFit[key];
   const hs = src.headBox.getSize(new THREE.Vector3()), C = new THREE.Vector3(0, -hs.y * 0.05, -hs.z * 0.05), R = skinMap(src, C), eps = hs.y * 0.012;
   // (a fresh full-precision copy: the loaded positions are compressed integers)
-  const src0 = o.geometry, P0 = src0.attributes.position, pos = new Float32Array(P0.count * 3), v = new THREE.Vector3(), back = toHead.clone().invert();
+  const src0 = o.geometry, P0 = src0.attributes.position, pos = new Float32Array(P0.count * 3), v = new THREE.Vector3(), back = toHead.clone().invert(), hy = new Float32Array(P0.count), hz = new Float32Array(P0.count);
   for (let i = 0; i < P0.count; i++) {
     v.fromBufferAttribute(P0, i).applyMatrix4(toHead).sub(C); const r = v.length(), Rk = R[dirBin(v.x, v.y, v.z)];
     if (Rk && r < Rk + eps) v.multiplyScalar((Rk + eps) / (r || 1));
+    hy[i] = v.y / hs.y; hz[i] = v.z / hs.z;
     v.add(C).applyMatrix4(back); pos.set([v.x, v.y, v.z], i * 3);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   if (src0.attributes.uv) g.setAttribute('uv', src0.attributes.uv);
-  if (src0.index) g.setIndex(src0.index);
+  let idx = src0.index ? src0.index.array : null;
+  // The undercut's shaved back and sides came painted with blotchy leftovers (owner: "weird hair"): the hair stops
+  // at the shaved line there, so the clean scalp shows (the fringe at the front stays).
+  if (HAIR_FILE[hairdo] === 'undercut' && idx) {
+    const keep = []; for (let t = 0; t < idx.length; t += 3) { const a = idx[t], b = idx[t + 1], c = idx[t + 2];
+      if (Math.max(hy[a], hy[b], hy[c]) < UNDERCUT_LINE && Math.max(hz[a], hz[b], hz[c]) < 0.15) continue; keep.push(a, b, c); }
+    idx = keep;
+  }
+  if (idx) g.setIndex(Array.isArray(idx) ? idx : src0.index);
   g.computeVertexNormals(); addInkNormals(g);
   return (src.hairFit[key] = g);
 }
@@ -475,10 +485,10 @@ export function makeExplorer3D(L, opts = {}) {
   function standing(name, out) {
     const tt = t + seed, breathe = Math.sin(tt * 1.6), look = Math.sin(tt * 0.31) * Math.sin(tt * 0.17 + 1);
     switch (name) {
-      case 'LeftArm': return turn(name, Z, -0.36 + breathe * 0.015, out);
-      case 'RightArm': return turn(name, Z, 0.36 - breathe * 0.015, out);
-      case 'LeftForeArm': return turn(name, X, 0.22, out);
-      case 'RightForeArm': return turn(name, X, 0.22, out);
+      case 'LeftArm': return turn(name, Z, -0.24 + breathe * 0.015, out); // (arms hang just clear of the body: closer, the hands sank into the hips)
+      case 'RightArm': return turn(name, Z, 0.24 - breathe * 0.015, out);
+      case 'LeftForeArm': return turn(name, X, 0.12, out);
+      case 'RightForeArm': return turn(name, X, 0.12, out);
       case 'Spine01': return turn(name, X, breathe * 0.012, out);
       case 'Head': return turn(name, Y, look * 0.35, out);
       default: return null;

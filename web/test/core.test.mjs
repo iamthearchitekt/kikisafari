@@ -435,5 +435,11 @@ test('a Common is never bigger than a rarer Kiki, even the biggest Common next t
   for (const a of C.VARIANTS) for (const b of C.VARIANTS) if (C.RARITY[a.rarity].order < C.RARITY[b.rarity].order) assert.ok(C.kikiSize(a.id) * hi < C.kikiSize(b.id) * lo, `${a.id} can look as big as ${b.id}`);
   assert.equal(C.individualSize(1000, 40), hi); assert.equal(C.individualSize(1, 40), lo); assert.equal(C.individualSize(40, 40), 1);
 });
+test('a Kiki keeps its kind for the session, even when its habitat, weather or time of day changes', () => {
+  const me = { lat: 51.5, lon: -0.12 }, t = 1790000000, memo = new Map();
+  const a = C.nearby(me, t, { memo }).filter(x => x.kind === 'kiki'), b = C.nearby(me, t, { memo, boost: ['Leaf', 'Water', 'Ember'], featured: 'meadow' }).filter(x => x.kind === 'kiki');
+  assert.ok(a.length > 0);
+  for (const x of b) { const y = a.find(z => z.id === x.id); if (y) assert.equal(x.variant.id, y.variant.id, x.id); }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -49,16 +49,21 @@ export function stopClimax(root, disc, { dir = 1, reduced = false, onClimax = ()
   return new Promise(resolve => {
     const T = reduced ? 1.6 : 3.6, AFTER = reduced ? 0.8 : 1.6; // spin time, afterglow
     const fx = makeFx(root);
-    disc.style.transition = 'transform .25s'; root.classList.add('charging');
-    let t = 0, last = performance.now(), angle = 0, lastNotch = 0, lastTick = 0, climaxed = false, rumble = false, spinFx = 0;
-    sfx('rise', 0.4); vibe(22);
+    disc.style.transition = 'none'; root.classList.add('charging');
+    let t = 0, last = performance.now(), angle = 0, lastNotch = 0, lastTick = 0, climaxed = false, rumble = false, spinFx = 0, kicked = false;
+    // a snappy launch (owner: "the rune spin has to be a little more energetic"): a flash and a jolt as it takes off
+    sfx('rise', 0.5); sfx('throw', 0.45, 1.3); vibe([30, 24, 40]); disc.classList.remove('burst'); void disc.offsetWidth; disc.classList.add('burst'); if (!reduced) shake(root, 7, 320);
     const frame = now => {
       if (!root.isConnected) { fx && fx.dispose(); return resolve(); } // the screen was closed
       const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
-      // speed: a hard start, holding, then a long slow-down to a stop (turns a second)
-      const k = Math.min(1, t / T), v = t < T ? (k < 0.4 ? 3.2 : 3.2 * Math.pow(1 - (k - 0.4) / 0.6, 1.6)) : 0;
+      // speed (turns a second): it whips up to full speed in a blink, roars round, then winds down to a stop
+      const k = Math.min(1, t / T), top = 5.4 + 0.35 * Math.sin(t * 23); // (a little flutter at full tilt)
+      const v = t < T ? (t < 0.14 ? top * t / 0.14 : k < 0.42 ? top : top * Math.pow(1 - (k - 0.42) / 0.58, 2.1)) : 0;
       angle += dir * v * 360 * dt; spinFx += v * dt * 6.283;
-      if (t <= T) disc.style.transform = `rotate(${angle}deg) scale(${1 + 0.06 * Math.sin(Math.min(1, k * 1.3) * Math.PI)})`;
+      // the stone swells as it charges, and shudders while it's going fast
+      const jit = reduced ? 0 : Math.min(1, v / 5) * 2.2, jx = (Math.random() - 0.5) * jit, jy = (Math.random() - 0.5) * jit;
+      if (t <= T) disc.style.transform = `translate(${jx}px, ${jy}px) rotate(${angle}deg) scale(${1 + 0.09 * Math.sin(Math.min(1, k * 1.2) * Math.PI) + 0.025 * Math.sin(t * 31) * (v / 5.4)})`;
+      if (!kicked && t > T * 0.45 && !reduced) { kicked = true; shake(root, 4, 400); vibe([18, 30, 22]); } // a second surge as it peaks
       // a tick each time a rune passes the top (12 round the stone), never faster than the phone can buzz
       const notch = Math.floor(Math.abs(angle) / 30);
       if (notch !== lastNotch && now - lastTick > 55 && t < T) { lastNotch = notch; lastTick = now; sfx('tick', 0.18 + 0.25 * k, 0.8 + 0.6 * k); vibe(6 + Math.round(6 * k)); }
@@ -68,11 +73,11 @@ export function stopClimax(root, disc, { dir = 1, reduced = false, onClimax = ()
         climaxed = true; root.classList.remove('charging'); root.classList.add('climax');
         disc.style.transition = 'transform .5s cubic-bezier(.2,1.6,.4,1)'; disc.style.transform = `rotate(${angle}deg) scale(1)`;
         disc.classList.remove('burst'); void disc.offsetWidth; disc.classList.add('burst');
-        sfx('climax', 0.6); vibe(reduced ? 40 : [60, 30, 100, 40, 160]); if (!reduced) shake(root, 12, 520);
+        sfx('climax', 0.7); sfx('burst', 0.5); vibe(reduced ? 40 : [70, 30, 110, 40, 180]); if (!reduced) shake(root, 16, 600);
         onClimax();
         setTimeout(() => root.classList.remove('climax'), 1200);
       }
-      if (fx) fx.draw(t, Math.min(1, Math.pow(k, 1.3)), climaxed ? t - T : -1, spinFx, t < T + AFTER * 0.4 ? 1 : Math.max(0, 1 - (t - T - AFTER * 0.4) / (AFTER * 0.6)), disc);
+      if (fx) fx.draw(t, Math.min(1, 0.25 + Math.pow(k, 0.9) * 0.85), climaxed ? t - T : -1, spinFx, t < T + AFTER * 0.4 ? 1 : Math.max(0, 1 - (t - T - AFTER * 0.4) / (AFTER * 0.6)), disc);
       if (t < T + AFTER) requestAnimationFrame(frame);
       else { fx && fx.dispose(); resolve(); }
     };

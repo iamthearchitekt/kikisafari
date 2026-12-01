@@ -128,7 +128,8 @@ function eggGeometry() {
     for (let i = 0; i <= 40; i++) {
       const a = i / 40 * Math.PI, y = -Math.cos(a) * EGG_H, k = y / EGG_H, sa = Math.sin(a);
       const full = k < 0 ? Math.pow(sa, 0.78) : sa;
-      pts.push(new THREE.Vector2(Math.max(1e-4, 1.04 * full * (1 - 0.16 * k) * (k > 0 ? 1 - 0.24 * k * k : 1)), y));
+      // (a softer top than before: still Kiki's pear, but a dome, not a point, for crowns and hats to sit on)
+      pts.push(new THREE.Vector2(Math.max(1e-4, 1.04 * full * (1 - 0.07 * k) * (k > 0 ? 1 - 0.05 * k * k : 1)), y));
     }
     const g = new THREE.LatheGeometry(pts, 48); g.rotateY(Math.PI);
     const p = g.attributes.position, cols = [];
@@ -143,8 +144,11 @@ function armGeometry() {
     // or swings, then the arm itself, tapering to a round tip.
     const pts = [];
     for (let j = 0; j < 8; j++) { const f = -Math.PI / 2 + j / 8 * Math.PI / 2; pts.push(new THREE.Vector2(Math.max(1e-4, 0.3 * Math.cos(f)), -0.12 + 0.3 * Math.sin(f))); }
-    for (let i = 0; i <= 14; i++) { const t = i / 14, tip = Math.max(0, (t - 0.72) / 0.28); pts.push(new THREE.Vector2(Math.max(1e-4, (0.3 - 0.07 * t) * Math.sqrt(1 - tip * tip)), -0.12 + 0.62 * t)); }
-    return new THREE.LatheGeometry(pts, 20);
+    // the arm, tapering a little, ending in a properly round tip (a half ball as wide as the arm), not a flattened cone
+    const L = 0.46, r0 = 0.29, r1 = 0.22;
+    for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(new THREE.Vector2(r0 + (r1 - r0) * t, -0.12 + L * t)); }
+    for (let j = 1; j <= 10; j++) { const a = j / 10 * Math.PI / 2; pts.push(new THREE.Vector2(Math.max(1e-4, r1 * Math.cos(a)), -0.12 + L + r1 * Math.sin(a))); }
+    return new THREE.LatheGeometry(pts, 24);
   });
 }
 const M4 = (x, y, z, rx, ry, sx, sy, sz) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')), new THREE.Vector3(sx, sy, sz));
@@ -855,7 +859,7 @@ export function glowShell(geometry, intensity = 1.4, power = 2.2, color = 0x7a00
 // ---------- Kiki ----------
 // Kikis are shaded like Pokémon (owner: "clean silhouettes the way Pokémon are … they always look super over exposed.
 // I need some semblance of contrast and lighting and shadows"): soft cel shading (a lit side, a soft but definite
-// shadow side), a faint rim, an ink outline, and real shadows in close-ups (kikiLights). No reflections or sheen.
+// shadow side), a faint rim, and real shadows in close-ups (kikiLights). No reflections or sheen.
 const KIKI_RAMP = (() => { const d = new Uint8Array([72, 84, 104, 214, 242, 255]); const t = new THREE.DataTexture(d, 6, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; })();
 export function kikiToon(params, rim = 0.12) {
   const m = new THREE.MeshToonMaterial({ gradientMap: KIKI_RAMP, ...params });
@@ -866,7 +870,6 @@ export function kikiToon(params, rim = 0.12) {
   m.customProgramCacheKey = () => 'kikiToon' + rim;
   return m;
 }
-const KIKI_INK = 0.0085; // outline width, a share of the screen height
 const kikiMats = new Map();
 function matsFor(key, look) {
   if (kikiMats.has(key)) return kikiMats.get(key);
@@ -899,9 +902,8 @@ export function makeKiki(id, height = 0.42, sparkle = false) {
     pivot.add(new THREE.Mesh(armGeometry(), m.limb)); model.add(pivot); arms.push(pivot);
   }
   { const cg = crownGeometry(id, look, key); model.add(new THREE.Mesh(cg.main, m.leaf)); if (cg.glow) { const gm = new THREE.Mesh(cg.glow, glowMaterial()); gm.userData.noInk = true; model.add(gm); } }
-  // a clean silhouette: an ink outline round the body, feet, arms and crown; and they cast and catch real shadows
-  model.traverse(o => { if (!o.isMesh || o.userData.noInk || !o.material.isMeshToonMaterial) return; o.castShadow = o.receiveShadow = true;
-    addInkNormals(o.geometry); const ink = new THREE.Mesh(o.geometry, inkMaterial(KIKI_INK)); ink.userData.ink = ink.userData.noVortex = true; ink.renderOrder = -1; ink.position.copy(o.position); ink.quaternion.copy(o.quaternion); ink.scale.copy(o.scale); o.parent.add(ink); });
+  // they cast and catch real shadows (no outline: owner, "I don't like the black stroke around them")
+  model.traverse(o => { if (o.isMesh && !o.userData.noInk && o.material.isMeshToonMaterial) o.castShadow = o.receiveShadow = true; });
   if (look.glow) { const s = glowShell(eggGeometry(), 0.8, 2.6, look.glow === true ? 0x7a00ff : look.glow); s.scale.set(1.18, 1.1, 1.18); s.position.y = -0.05; model.add(s); root.userData.glow = s; } // (a softer aura: it fogged the outline)
   let twinkle = null;
   if (sparkle) {
