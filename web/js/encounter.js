@@ -8,7 +8,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import * as C from './core.js';
 import * as R from './rules.js';
-import { makeKiki, KikiMotion, makeRuneStone, makePortal, vortexify, makeTreat, cosmicCanvas, portrait, easeOutBack, BODY_H, GROUND, dropShapes } from './art.js';
+import { makeKiki, KikiMotion, makeRuneStone, makePortal, vortexify, makeTreat, cosmicCanvas, portrait, easeOutBack, BODY_H, GROUND, dropShapes, kikiLights } from './art.js';
 import { EYE } from './world.js';
 import { $, hx, sfx, voice, pop, shake, toast, tuning, reducedMotion, settings, view } from './services.js';
 import { liveStage } from './ui.js';
@@ -324,8 +324,16 @@ export class Encounter {
   // per-frame tasks
   anim(dur, fn) { return new Promise(res => { let t = 0; this.app.tasks.add(dt => { t += dt; fn(Math.min(1, t / dur), dt, t); if (t >= dur) { res(); return true; } return false; }); }); }
 
+  /** The sun's shadow, on Kiki (a small box round it, so the shadow is crisp: its crown on its head, it on the ground). */
+  keepShadow() {
+    const sun = this.app.world.sun; if (!sun) return;
+    if (!sun.castShadow) { sun.castShadow = true; const c = sun.shadow.camera; c.left = c.bottom = -0.9; c.right = c.top = 0.9; c.near = 0.1; c.far = 12; c.updateProjectionMatrix(); }
+    const p = this.kiki.getWorldPosition(new THREE.Vector3()).add(this.group.position.clone().multiplyScalar(0));
+    sun.target.position.copy(p); sun.position.copy(p).add(new THREE.Vector3(-1.6, 3.6, 2.2)); sun.target.updateMatrixWorld();
+  }
   update(dt, time) {
     this.clock += dt;
+    if (this.kiki) this.keepShadow();
     if (this.state === 'seek') { this.seekUpdate(dt); this.portal.userData.update(dt, time, this.camera); this.stone.visible = false; return; }
     if (this.state !== 'reveal' && this.state !== 'done' && this.state !== 'moving') this.followSurface();
     this.motion.update(dt);
@@ -506,8 +514,9 @@ export class Encounter {
     // Kiki on the cosmic spiral, on the shared screen stage.
     let k, motion;
     const space = q('.rv-space');
-    const st = liveStage(q('.kiki'), (scene, cam) => {
+    const st = liveStage(q('.kiki'), (scene, cam, r) => {
       k = makeKiki(this.v.id, 0.42, !!this.rec.sparkle); k.visible = false; scene.add(k);
+      kikiLights(scene, r, 0.9, new THREE.Vector3(0, 0.3, 0)); scene.environmentIntensity = 0.3;
       motion = new KikiMotion(k, reducedMotion); motion.idling = false;
       let fit = '';
       return { update: dt => {
@@ -560,7 +569,7 @@ export class Encounter {
   }
 
   finish(why) {
-    this.state = 'done'; this.unbind(); this.scene.remove(this.group);
+    this.state = 'done'; this.unbind(); this.scene.remove(this.group); if (this.app.world.sun) { this.app.world.sun.castShadow = false; this.app.world.sun.position.set(-3, 6, 4); this.app.world.sun.target.position.set(0, 0, 0); }
     // free this catch's buffers on the graphics chip (shared shapes are simply sent again next time they're drawn)
     dropShapes(this.group); $('enc-hud').hidden = true; $('hud').hidden = false; $('enc-tap').disabled = false; this.hint(null);
     this.onDone(why);

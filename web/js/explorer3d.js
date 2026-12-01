@@ -53,7 +53,7 @@ export const explorerReady = L => !!bodies[bodyKey(L)] && (!HAIR_FILE[L.hairdo] 
 const TOON = (() => { const t = new THREE.DataTexture(new Uint8Array([150, 205, 255]), 3, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; })();
 const INK = 0x24182f;
 /** Smooth normals for the ink shell (the mesh's own normals split at every UV seam, which would crack the outline). */
-function addInkNormals(geo) {
+export function addInkNormals(geo) {
   if (geo.attributes.inkNormal) return;
   const p = geo.attributes.position, n = geo.attributes.normal, map = new Map(), key = i => `${Math.round(p.getX(i) * 2e3)},${Math.round(p.getY(i) * 2e3)},${Math.round(p.getZ(i) * 2e3)}`;
   const acc = [];
@@ -64,7 +64,7 @@ function addInkNormals(geo) {
 }
 /** The ink outline: back faces pushed out along the smooth normals by a fixed share of the screen height. */
 const inkMats = new Map();
-function inkMaterial(px = 0.0055) {
+export function inkMaterial(px = 0.0055) {
   if (inkMats.has(px)) return inkMats.get(px);
   const m = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
   m.onBeforeCompile = sh => {

@@ -702,3 +702,24 @@ to make it climax … not purple and gold, purple ultraviolet"; "keep refining t
   sparks round the bolts (Zap, Ridge Road Rider), Firefly Kiki's lights, Disco Den Dottie's lantern. Rebuilt: Flurry
   Kiki's snowflake (a crystal flake with bevelled, branching arms and two little flakes beside it) and Evergreen Kiki
   (a fir with four drooping, snow-dusted tiers, glowing lights spiralling round it and a shining star).
+
+## 44. Kikis: clean silhouettes, real light and shadow (owner)
+
+Owner: "the Kikis are slightly better but not exactly what I meant … there's some weird stuff happening across the
+board. Let's refine these to clean silhouettes the way Pokémon are, and they always look super overexposed. I need some
+semblance of contrast and lighting and shadows here for the close-ups." The close-ups stacked a bright white sky fill
+(1.2), a key light, environment reflections (0.55) and a glowing rim on a satin material, so nothing ever fell into
+shadow; and floating bits (orbiting stars, sparks, spray, sparkle trails) and fiddly thin parts broke the outlines.
+- Shading: Kikis are cel shaded like Pokémon models (kikiToon: a soft but definite terminator between a lit side and a
+  shadow side, a faint rim; no reflections or sheen), with an ink outline (the explorers' screen-space outline, so it
+  stays the same weight near or far). The skin's mottling is gone: clean surfaces.
+- Light for close-ups (kikiLights): the Kiki page, the caught screen, battles and hatching replace the soft default
+  with one strong warm key from up front-left that casts real shadows (a crown on the head, the Kiki on its stand or
+  dais), a dim cool fill so the shadow side stays dark but coloured, and a back light that edges the silhouette.
+  Catches: a dimmer, cooler fill and a stronger sun, plus a back light; while a catch is open the sun casts a crisp
+  shadow from Kiki (its box follows Kiki). The title screen keeps its portal mood with its own lights only (the general
+  fill and the strong portal light had turned the mascot orange-pink under the new shading).
+- Silhouettes: no floating stars, sparks, orbit rings, spray or sparkle trails round any Kiki; one bold toadstool for
+  the mushroom Kikis (no little ones, no ring on the stem); no twig through the marshmallow; the fairy perches on top
+  of the cairn and its fronds have fewer, bigger leaflets; the moons sit on the head; the lily and lotus flowers tip
+  towards you; Aurora's ribbons are solid. Soft auras (look.glow) are dimmer so they don't fog the outline.

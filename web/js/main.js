@@ -38,6 +38,7 @@ app.osm = new OsmLoader();
 // ---------- rendering ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antialias: true, stencil: true }); // (stencil: building shadows on the map)
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setClearColor(0x000000, 0); premium(renderer);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; // (only a catch's Kiki casts shadows)
 app.world = new WorldView(app);
 app.map = new StreetMap(app);
 app.osm.listeners.push((cell, area) => app.map.addArea(cell, area));

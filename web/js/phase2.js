@@ -3,7 +3,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import * as C from './core.js';
 import * as R from './rules.js';
-import { makeKiki, makeEgg, KikiMotion, portrait, EGG_COLORS, Sparkles } from './art.js';
+import { makeKiki, makeEgg, KikiMotion, portrait, EGG_COLORS, Sparkles, kikiLights } from './art.js';
 import { $, toast, panel, hx, sfx, voice, settings, reducedMotion, wait, debug } from './services.js';
 import { liveStage, levelUps, guide, confirm } from './ui.js';
 
@@ -117,8 +117,8 @@ export function hatchShow(app, egg) {
     el.innerHTML = `<h2 style="font-size:40px">Oh?</h2><div class="hatch-stage"></div><div class="hatch-info" style="visibility:hidden"><div class="lines sticker"><div class="got" style="justify-content:center;font-family:Lilita One;font-size:24px">${esc(v.name)}${first ? ' <span class="new-chip">NEW</span>' : ''}</div><div class="got" style="justify-content:center">${elChip(v.element)} POWER ${R.power(k)}</div><div class="got" style="justify-content:center;gap:14px;font-size:16px"><span>+${rw.xp + (first ? R.XP.newSpecies : 0)} XP</span><span>+${rw.sprouts} Sprouts</span><span>+${rw.fluff} ${R.fluffName(R.familyOf(egg.sp))}</span></div></div><button class="pill play" style="font-size:28px;padding:8px 40px 12px">Hello!</button></div>`;
     $('overlay').appendChild(el); sfx('wobble', 0.4);
     let eggObj, kiki, motion, sparkles, t0 = performance.now(), phase = 0;
-    const st = liveStage(el.querySelector('.hatch-stage'), (scene, cam) => {
-      cam.position.set(0, 0.7, 3.4); cam.lookAt(0, 0.55, 0);
+    const st = liveStage(el.querySelector('.hatch-stage'), (scene, cam, r) => {
+      cam.position.set(0, 0.7, 3.4); cam.lookAt(0, 0.55, 0); kikiLights(scene, r, 1.3, new THREE.Vector3(0, 0.55, 0));
       eggObj = makeEgg(egg.km, 1.1); scene.add(eggObj); sparkles = new Sparkles(scene);
       kiki = makeKiki(egg.sp, 0.9, !!rec.sparkle); kiki.visible = false; scene.add(kiki); motion = new KikiMotion(kiki, reducedMotion);
       return { update(dt) {

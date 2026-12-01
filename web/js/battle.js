@@ -4,7 +4,7 @@ import { playMusic } from './music.js';
 import * as THREE from '../vendor/three.module.min.js';
 import * as C from './core.js';
 import * as R from './rules.js';
-import { makeKiki, KikiMotion, Sparkles, portrait } from './art.js';
+import { makeKiki, KikiMotion, Sparkles, portrait, kikiLights } from './art.js';
 import { $, toast, panel, hx, sfx, voice, pop, shake, reducedMotion, wait, debug } from './services.js';
 import { liveStage, levelUps, guide, confirm } from './ui.js';
 import { spiralRite } from './rite.js';
@@ -71,7 +71,7 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
     const q = s => el.querySelector(s);
     let A, B, sparkles, motA, motB, cam, flashA = 0, flashB = 0, slide = 0, slideTo = 0;
     const PA = new THREE.Vector3(-0.42, 0.13, 1.15), PB = new THREE.Vector3(0.38, 0.13, -1.5), shots = []; // y: standing on the stone daises
-    const st = liveStage(q('.bstage'), (scene, c) => {
+    const st = liveStage(q('.bstage'), (scene, c, r) => {
       // Portrait phones see a narrow slice, so the camera pulls back and widens until both sides fit.
       cam = c; const tall = innerHeight > innerWidth; c.position.set(-0.55, tall ? 1.7 : 1.35, tall ? 5.4 : 4.4); c.lookAt(0.05, 0.55, -0.35); c.fov = tall ? 52 : 38; c.updateProjectionMatrix();
       // the arena: a meadow (a moonlit portal clearing for raids) with a carved stone dais under each side
@@ -79,6 +79,8 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
       scene.add(md.group); scene.fog = new THREE.Fog(md.fog, 12, 42);
       const dA = dais(0.62, 0x8fd8ff), dB = dais(raid ? 1.15 : 0.78, raid ? 0xc77dff : 0xff7ad9);
       dA.position.set(PA.x, 0.02, PA.z); dB.position.set(PB.x, 0.02, PB.z); scene.add(dA, dB);
+      // a real key light with shadows over the arena (the Kikis' shading and their shadows on the daises)
+      kikiLights(scene, r, 2.6, new THREE.Vector3(0, 0.5, -0.2)); for (const d of [dA, dB]) d.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
       sparkles = new Sparkles(scene);
       return { update(dt, t) {
         md.update(dt, t); for (const d of [dA, dB]) d.userData.halo.material.opacity = 0.14 + Math.sin(t * 2 + (d === dA ? 0 : 1.5)) * 0.06;

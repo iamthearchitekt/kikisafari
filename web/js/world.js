@@ -235,8 +235,12 @@ export class WorldView {
   constructor(app) {
     this.app = app; this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(62, view.w / view.h, 0.05, 1500);
     this.scene.add(this.camera);
-    this.scene.add(new THREE.HemisphereLight(0xfff5e0, 0x8a80c0, 1.6));
-    const sun = new THREE.DirectionalLight(0xfff5e0, 2.0); sun.position.set(-3, 6, 4); this.scene.add(sun);
+    // contrast (owner: "they always look super over exposed"): a dimmer, cooler fill, a stronger sun, and a back light
+    // that edges silhouettes; in a catch the sun casts real shadows from Kiki (Encounter keeps it over Kiki)
+    this.scene.add(new THREE.HemisphereLight(0xe2e6ff, 0x6a5c8c, 0.9));
+    const sun = new THREE.DirectionalLight(0xfff0dc, 2.6); sun.position.set(-3, 6, 4); this.scene.add(sun, sun.target); this.sun = sun;
+    sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.01; sun.shadow.radius = 3;
+    const back = new THREE.DirectionalLight(0xc8dcff, 1.2); back.position.set(3, 3, -5); this.scene.add(back);
     this.root = new THREE.Group(); this.scene.add(this.root);
     this.sparkles = new Sparkles(this.scene);
     this.orient = new Orientation(this.camera);

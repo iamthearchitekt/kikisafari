@@ -11,6 +11,7 @@ import { liveStage } from './ui.js';
 import { realTree, realFern, realBush, leafMass, taperedTube, barkMaterial, blade, lawn } from './foliage.js';
 import { light } from './lux.js';
 import { reducedMotion } from './services.js';
+import { kikiSize } from './core.js';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 
 const C = h => new THREE.Color(h);
@@ -84,12 +85,14 @@ function canopy(width) {
 export function startTitle(host) {
   return liveStage(host, (scene, cam, renderer) => {
     light(renderer, scene, 'cosmic', 0.55); // the portal's purple in every reflection
+    for (const o of [...scene.children]) if (o.isLight) scene.remove(o); // (only this scene's own lights below: the stage's general fill washed Kiki out)
     cam.fov = 55; cam.position.set(0, 0.2, 8); cam.lookAt(0, 0.1, 0); cam.updateProjectionMatrix();
-    scene.add(new THREE.HemisphereLight(0xb89aff, 0x160b33, 0.75));
-    const glow = new THREE.PointLight(0xa24dff, 30, 14, 1.6); glow.position.set(0, 0.5, -1.2); scene.add(glow);
-    const warm = new THREE.DirectionalLight(0xffe6c0, 1.1); warm.position.set(2, 4, 8); scene.add(warm);
+    scene.add(new THREE.HemisphereLight(0xc8b4ff, 0x160b33, 0.45));
+    const glow = new THREE.PointLight(0xa24dff, 12, 14, 1.6); glow.position.set(0, 0.6, -2.0); scene.add(glow); // (further back and softer: it tinted Kiki)
+    // a warm key from up front-left: Kiki (cel shaded) is lit and stays its own yellow in the portal's purple light
+    const warm = new THREE.DirectionalLight(0xfff6e6, 2.6); warm.position.set(-2.6, 4.2, 6.5); scene.add(warm);
     // light from the portal behind: a purple rim on Kiki and the plants, and a magenta glow along the ground
-    const back = new THREE.DirectionalLight(0xc27bff, 2.6); back.position.set(0, 2.4, -7); scene.add(back);
+    const back = new THREE.DirectionalLight(0xc27bff, 1.7); back.position.set(0, 2.4, -7); scene.add(back);
     const portal = makePortal(4.6); portal.position.set(0, 0.9, -2.6); portal.userData.target = 1; scene.add(portal);
     // a halo round the portal with light rays fanning out of it: painted once into one glowing image that slowly turns
     // (one layer to draw instead of ten, so it stays light on the phone)
@@ -168,7 +171,8 @@ export function startTitle(host) {
       bake(frame);
     };
     // Kiki pops out of the portal and lands in the clearing, then waves and dances.
-    const k = makeKiki('meadow', 1.35), m = new KikiMotion(k, reducedMotion), base = k.scale.x, home = new THREE.Vector3(0, -1.06, -0.2);
+    // (the hero shot keeps its size: Commons are drawn smaller than rarer Kikis elsewhere, not here)
+    const k = makeKiki('meadow', 1.35 / kikiSize('meadow')), m = new KikiMotion(k, reducedMotion), base = k.scale.x, home = new THREE.Vector3(0, -1.06, -0.2);
     // The fly-out plays once (owner: "the opening sequence restarts and plays again every time I open the app. It
     // should play through once"): after that, the title opens with Kiki already in the clearing.
     let seen = false; try { seen = localStorage.getItem('kiki-intro-seen') === '1'; } catch (e) {}
@@ -176,9 +180,9 @@ export function startTitle(host) {
     window.kikiIntroPlaying = !seen; if (seen) portal.userData.open = 1; // the portal is already open too
     return { update(dt, t) {
       if (cam.aspect !== aspect) fit();
-      portal.userData.update(dt, t, cam); glow.intensity = 26 + Math.sin(t * 2) * 6;
+      portal.userData.update(dt, t, cam); glow.intensity = 11 + Math.sin(t * 2) * 3;
       const calm = reducedMotion() ? 0.25 : 1;
-      halo.rotation.z += dt * 0.05 * calm; halo.material.opacity = 0.6 + Math.sin(t * 1.3) * 0.12; back.intensity = 2.4 + Math.sin(t * 1.1) * 0.5;
+      halo.rotation.z += dt * 0.05 * calm; halo.material.opacity = 0.6 + Math.sin(t * 1.3) * 0.12; back.intensity = 1.6 + Math.sin(t * 1.1) * 0.3;
       for (const m of mists) { m.position.x += m.userData.v * dt * calm; if (m.position.x > 6) m.position.x = -6; }
       for (let i = 0; i < N; i++) { dustPos[i * 3 + 1] += dustV[i] * dt * calm; dustPos[i * 3] += Math.sin(t * 0.7 + i) * 0.05 * dt; if (dustPos[i * 3 + 1] > 3.6) reseed(i, false); }
       dustGeo.attributes.position.needsUpdate = true;

@@ -5,7 +5,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { rng, hash, variant, kikiSize } from './core.js';
 import { premium, light } from './lux.js';
 import { mergeGeometries, mergeVertices } from '../vendor/addons/utils/BufferGeometryUtils.js';
-import { makeExplorer3D, explorerReady, preloadExplorer, loadExplorerKit, SEXES, SHIRTS, LEGWEAR, HAIRDOS, HAIR_FOR, SHADES, FRAMES, LENSES, SHOES, SHOE_COLORS } from './explorer3d.js';
+import { makeExplorer3D, explorerReady, preloadExplorer, loadExplorerKit, addInkNormals, inkMaterial, SEXES, SHIRTS, LEGWEAR, HAIRDOS, HAIR_FOR, SHADES, FRAMES, LENSES, SHOES, SHOE_COLORS } from './explorer3d.js';
 export { preloadExplorer, loadExplorerKit, explorerReady, SEXES, SHIRTS, LEGWEAR, HAIRDOS, HAIR_FOR, SHADES, FRAMES, LENSES, SHOES, SHOE_COLORS };
 
 export const EGG_H = 1.15, GROUND = EGG_H + 0.12, BODY_H = GROUND + EGG_H;
@@ -64,7 +64,7 @@ function faceTextures(look) {
   const g = c.getContext('2d');
   g.fillStyle = HEX(look.body); g.fillRect(0, 0, 1024, 512);
   const r = rng(1);
-  for (let i = 0; i < 900; i++) { g.fillStyle = r.next() < 0.5 ? 'rgba(255,255,255,.035)' : 'rgba(120,60,0,.03)'; g.beginPath(); g.arc(r.next() * 1024, r.next() * 512, 3 + r.next() * 6, 0, 7); g.fill(); } // soft skin mottling
+  // (no skin mottling: clean surfaces read better under real light, like Pokémon)
   g.lineCap = 'round'; g.lineJoin = 'round';
   if (look.stars) {
     g.strokeStyle = look.starColor || '#c77dff';
@@ -299,7 +299,7 @@ function toadstool({ capR = 0.7, capH = 0.48, stemH = 0.36, stemR = 0.17, cap, s
   parts.push([latheOf(sp, 28, (x, y, z) => C(stem).lerp(C(0xdcc8a6), smooth(stemH * 0.55, 0, y) * 0.4).multiplyScalar(0.95 + 0.05 * Math.sin(Math.atan2(z, x) * 14))), I]);
   const ky = stemH * 0.64, skirt = latheOf([[stemR * 0.84, ky + 0.03], [stemR * 1.45, ky - 0.005], [stemR * 1.72, ky - 0.06], [stemR * 1.62, ky - 0.07], [stemR * 1.28, ky - 0.025], [stemR * 0.84, ky]], 48);
   { const p = skirt.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), r = Math.hypot(p.getX(i), p.getZ(i)); p.setY(i, p.getY(i) + 0.014 * Math.sin(a * 9) * smooth(stemR, stemR * 1.6, r)); } skirt.computeVertexNormals(); }
-  parts.push([paint(skirt, () => C(stem).multiplyScalar(0.92)), I]);
+  // (no skirt on the stem: it read as a crumpled collar)
   const dome = ph => [capR * Math.sin(ph), capH * Math.pow(Math.cos(ph), 1.25)];
   const cp = []; for (let i = 0; i <= 24; i++) cp.push(dome(i / 24 * Math.PI / 2));
   cp.push([capR * 1.015, -0.035], [capR * 0.985, -0.07], [capR * 0.9, -0.075]);
@@ -375,8 +375,6 @@ function waveCurl(deep, foam, W, seed, R) {
   for (let i = 0; i < S; i++) for (let j = 0; j < A; j++) { const a = i * (A + 1) + j, b = a + A + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
   const parts = [[g, new THREE.Matrix4()]];
-  // spray off the crest
-  for (let i = 0; i < 5; i++) { const x = (i / 4 - 0.5) * W * 1.2, r = 0.028 + 0.018 * ((i * 7) % 3); parts.push([sphere(r, foam, 12, 8), new THREE.Matrix4().setPosition(x, 0.97 + 0.07 * ((i * 5) % 3), 0.42 + 0.08 * ((i * 3) % 3))]); }
   return parts;
 }
 /** A lily pad, draped like a beret: notched, veined, lighter at the rim. */
@@ -412,11 +410,11 @@ function swirlDisc(r, a, b) {
 const CROWNS = {
   // Lily Kiki: a lily pad worn like a beret, a pink water lily open on top.
   lily(look, R, Y) {
-    return [[lilyPad(0.7, look.c1), M4(0, Y + 0.16, 0, 0.05, Math.PI * 0.5, 1, 1, 1)], ...moveParts(lilyFlower(look.c2, C(look.c2).lerp(C(0xffffff), 0.6).getHex(), 0xffd23f, 0.58, [[9, 0.95, 1.05], [7, 1.2, 0.92], [5, 1.42, 0.74]], 0.78), M4(0.08, Y + 0.13, 0.08, 0.05, 0.3, 1, 1, 1))];
+    return [[lilyPad(0.7, look.c1), M4(0, Y + 0.16, 0, 0.05, Math.PI * 0.5, 1, 1, 1)], ...moveParts(lilyFlower(look.c2, C(look.c2).lerp(C(0xffffff), 0.6).getHex(), 0xffd23f, 0.58, [[9, 0.95, 1.05], [7, 1.2, 0.92], [5, 1.42, 0.74]], 0.78), M4(0.08, Y + 0.13, 0.1, 0.38, 0.3, 1, 1, 1))];
   },
   // Lotus Kiki: a big lotus in bloom, broad cupped petals white at the base and pink at the tips, round a seed pod.
   lotus(look, R, Y) {
-    return [[lilyPad(0.78, 0x3fae2a), M4(0, Y + 0.14, 0, 0, Math.PI * 0.5, 1, 1, 1)], ...moveParts(lilyFlower(look.c1, C(look.c1).lerp(C(look.c2), 0.65).getHex(), look.c3, 0.7, [[10, 0.9, 1.0], [8, 1.16, 0.9], [6, 1.4, 0.74]], 0.95, true), M4(0, Y + 0.08, 0.02, 0, 0, 1, 1, 1))];
+    return [[lilyPad(0.78, 0x3fae2a), M4(0, Y + 0.14, 0, 0, Math.PI * 0.5, 1, 1, 1)], ...moveParts(lilyFlower(look.c1, C(look.c1).lerp(C(look.c2), 0.65).getHex(), look.c3, 0.7, [[10, 0.9, 1.0], [8, 1.16, 0.9], [6, 1.4, 0.74]], 0.95, true), M4(0, Y + 0.08, 0.06, 0.36, 0, 1, 1, 1))];
   },
   // Marshmallow Kiki: a fat marshmallow toasted golden on top (caramel patches, a little melted drip), sitting on its
   // head, skewered by a twig.
@@ -433,27 +431,19 @@ const CROWNS = {
     const at0 = M4(0, Y + 0.12, 0, 0.12, 0.5, 1, 1, 1).multiply(rotZ(0.22)), parts = [[g, at0]];
     // a melted drip down the front
     parts.push([paint(new THREE.SphereGeometry(0.06, 14, 10), (x, y) => C(0xf8e2b0).lerp(C(look.c1), smooth(0, 0.06, y) * 0.6)), M4(0.08, Y + 0.22, 0.36, 0, 0, 1, 1.9, 0.9)]);
-    // the twig, through the middle and out the back
-    const c = V3(0, Y + 0.12, 0), d = V3(1, 0.42, -0.5).normalize(), bark = C(look.c2);
-    parts.push([taperTube([c.clone().addScaledVector(d, 0.52), c.clone().addScaledVector(d, 0.1), c.clone().addScaledVector(d, -0.4), c.clone().addScaledVector(d, -0.95).add(V3(0, 0.05, 0))], 0.022, 0.036, t => bark.clone().multiplyScalar(t < 0.18 ? 0.55 : 0.95), 24, 8), new THREE.Matrix4()]);
-    const fk = c.clone().addScaledVector(d, -0.72);
-    parts.push([taperTube([fk, fk.clone().add(V3(-0.08, 0.16, 0.06)), fk.clone().add(V3(-0.1, 0.28, 0.12))], 0.018, 0.008, () => bark, 10, 6), new THREE.Matrix4()]);
-    parts.push(aim(leafGeometry(0.55, 0.7, 0x3f8f2a, 0x9fd45a, true), fk.clone().add(V3(-0.1, 0.28, 0.12)), V3(-0.3, 0.6, 0.5), V3(0, 1, 0), 0.22, 0.22, 0.22));
     return moveParts(parts, new THREE.Matrix4().makeTranslation(0, Y, 0).multiply(new THREE.Matrix4().makeScale(1.35, 1.35, 1.35)).multiply(new THREE.Matrix4().makeTranslation(0, -Y - 0.03, 0)));
   },
   // Dusk Kiki: a plump crescent moon perched on its head, a little star dangling from the top tip.
   crescent(look, R, Y) {
     const moon = paint(crescentGeo(0.46, 0.17, look.c1), (x, y, z) => C(look.c1).multiplyScalar(0.84 + 0.18 * smooth(-0.1, 0.2, z) - 0.08 * (noise3(x * 6, y * 6, z * 6) > 0.5 ? 1 : 0)));
-    const m = seat(moon, M4(0.06, 0, -0.04, -0.12, 0.3, 1, 1, 1).multiply(rotZ(0.35)), Y + 0.08); moon.computeBoundingBox();
+    const m = seat(moon, M4(0.02, 0, -0.04, -0.12, 0.3, 1, 1, 1).multiply(rotZ(0.12)), Y - 0.06); // (its lowest curve sunk a little into the head: it sits, it doesn't hover)
     const parts = [[moon, m]];
-    parts.push([puffyStar(0.085, 0xfff2a8, 0xffffff, 0.6), M4(-0.34, Y + 0.34, 0.16, 0, 0.3, 1, 1, 1), 'glow'], [puffyStar(0.05, 0xfff2a8, 0xffffff, 0.6), M4(0.4, Y + 0.18, 0.2, 0, -0.4, 1, 1, 1), 'glow']);
     return parts;
   },
   // Portal Wookie: the crescent moon in front of a little swirling portal, with stars circling.
   starry(look, R, Y) {
     const parts = CROWNS.crescent(look, R, Y);
     parts.push([swirlDisc(0.34, 0x5a2bd6, 0xc9a8ff), M4(-0.06, Y + 0.6, -0.22, 0, 0, 1, 1, 1), 'glow']);
-    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, p = V3(Math.cos(a) * 0.66, Y + 0.42 + Math.sin(a) * 0.66 * Math.sin(0.35), Math.sin(a) * 0.66 * Math.cos(0.35)); parts.push([puffyStar(0.045 + (i % 2) * 0.015, look.c2, 0xffffff, 0.6), M4(p.x, p.y, p.z, 0, -a, 1, 1, 1), 'glow']); }
     return parts;
   },
   // Sunburst Kiki: a round sun standing on its head like a medallion, wavy flame rays all round it.
@@ -475,10 +465,9 @@ const CROWNS = {
       const W = 0.62, g = new THREE.PlaneGeometry(W, hh, 12, 36), p = g.attributes.position; g.translate(0, hh / 2, 0);
       for (let i = 0; i < p.count; i++) { const u = p.getX(i) / W + 0.5, y = p.getY(i), t = y / hh; p.setXYZ(i, (u - 0.5) * W * (0.4 + 0.85 * t) + 0.16 * Math.sin(t * 5 + k * 2) * t, y, (0.2 * Math.sin(t * 6 + u * 2.2 + k) + 0.12 * Math.sin(u * 5 + k)) * t); }
       g.computeVertexNormals();
-      paint(g, (px, y) => { const t = y / hh; return C(look.c1).lerp(C(0x6ff6ff), smooth(0.2, 0.55, t)).lerp(C(look.c2), smooth(0.5, 0.95, t)).multiplyScalar(0.55 + 0.45 * smooth(0, 0.25, t)); });
-      parts.push([g, M4(x, Y - 0.04, z, 0, yaw, 1, 1, 1), 'glow']);
+      paint(g, (px, y) => { const t = y / hh; return C(look.c1).lerp(C(0x6ff6ff), smooth(0.2, 0.55, t)).lerp(C(look.c2), smooth(0.5, 0.95, t)).multiplyScalar(0.8 + 0.2 * smooth(0, 0.25, t)); });
+      parts.push([g, M4(x, Y - 0.04, z, 0, yaw, 1, 1, 1)]);
     });
-    for (let i = 0; i < 5; i++) { const a = i * 1.3; parts.push([puffyStar(0.035, 0xffffff, 0xe0fff4, 0.6), new THREE.Matrix4().setPosition(Math.cos(a) * 0.5, Y + 0.6 + (i % 3) * 0.25, Math.sin(a) * 0.4), 'glow']); }
     return parts;
   },
   // Summit Kiki: three craggy peaks with ridges, a jagged snowline and a little flag on the top.
@@ -552,7 +541,6 @@ const CROWNS = {
     const parts = [], glowy = !!look.glow;
     // a big curl in the middle (curling to your right) and two smaller ones either side, curling outwards
     [[-0.12, 0.02, Math.PI / 2, 1.25], [-0.55, -0.1, -Math.PI / 2 - 0.3, 0.9], [0.55, -0.12, Math.PI / 2 - 0.3, 0.88]].forEach(([x, z, yaw, s], k) => parts.push(...moveParts(waveCurl(look.c1, look.c2, 0.28, k * 1.7 + 2, R), M4(x, Y - 0.14, z, 0, yaw, s, s, s))));
-    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.3, r = 0.5 + (i % 3) * 0.12; parts.push([sphere(0.035 + (i % 3) * 0.015, i % 2 ? look.c2 : 0xbff0ff, 12, 8), new THREE.Matrix4().setPosition(Math.cos(a) * r, Y + 0.75 + (i % 4) * 0.12, Math.sin(a) * r * 0.6), glowy ? 'glow' : undefined]); }
     return parts;
   },
   // Pebble Kiki: three smooth river pebbles, balanced.
@@ -581,9 +569,6 @@ const CROWNS = {
     const big = (look.c3 || 1) > 1, glowy = !!look.glow;
     const kit = { cap: look.c1, spot: look.c2, stem: glowy ? 0xf0ecff : 0xfbf4e6, gill: glowy ? 0xd6ccff : 0xf1e2c6, rimGlow: glowy ? look.c2 : null, glowSpots: glowy };
     const parts = moveParts(toadstool({ ...kit, capR: big ? 0.78 : 0.7, capH: big ? 0.56 : 0.5, stemH: big ? 0.5 : 0.44, stemR: big ? 0.25 : 0.23, spots: big ? 11 : 9, seed: 1 }), M4(0, Y - 0.02, 0, -0.06, 0, 1, 1, 1).multiply(rotZ(-0.08)));
-    // little ones on top of its head, beside the big one's stem and under its cap
-    (big ? [[-0.3, 0.2, 0.42], [0.31, 0.14, 0.36]] : [[-0.3, 0.2, 0.38]]).forEach(([x, z, s], i) =>
-      parts.push(...moveParts(toadstool({ ...kit, capR: 0.6, capH: 0.48, stemH: 0.5, stemR: 0.18, spots: 5, seed: 3 + i, segs: 40 }), M4(x, Y - 0.06, z, 0.15, 0, s, s, s).multiply(rotZ(-Math.sign(x) * 0.38)))));
     return parts;
   },
   // Fairy Cairn Fern: a little cairn of smooth river stones (moss on the lower ones), a fern unfurling behind it, an
@@ -602,16 +587,14 @@ const CROWNS = {
     for (const [sg, len] of [[-1, 1], [1, 0.78]]) {
       const P = (x, y, z) => V3(sg * x * len, Y + y * len, z);
       const spine = new THREE.CatmullRomCurve3([P(0.3, 0.02, -0.2), P(0.5, 0.45, -0.12), P(0.7, 0.64, -0.02), P(0.88, 0.56, 0.06), P(1.0, 0.36, 0.1)]);
-      parts.push([taperTube(spine.getPoints(24), 0.032, 0.01, t => C(green).lerp(C(light), t * 0.6), 40, 6), new THREE.Matrix4()]);
-      for (let i = 0; i < 8; i++) { const t = 0.12 + i * 0.105, p = spine.getPointAt(t), T = spine.getTangentAt(t), side = T.clone().cross(V3(0, 0, 1)).normalize(), s = 0.36 * len * (1 - 0.62 * t);
+      parts.push([taperTube(spine.getPoints(24), 0.045, 0.016, t => C(green).lerp(C(light), t * 0.6), 40, 8), new THREE.Matrix4()]);
+      for (let i = 0; i < 5; i++) { const t = 0.14 + i * 0.17, p = spine.getPointAt(t), T = spine.getTangentAt(t), side = T.clone().cross(V3(0, 0, 1)).normalize(), s = 0.46 * len * (1 - 0.55 * t);
         for (const k of [-1, 1]) parts.push(aim(leaflet(), p, side.clone().multiplyScalar(k).addScaledVector(T, 0.7), V3(0, 0, 1), s, s, s)); }
     }
     // the fairy: a glowing light with two little wings, and a trail of sparkles
-    const f = V3(-0.42, Y + 1.02, 0.3);
+    const f = V3(0.02, Y + 0.92, 0.02); // perched on the top stone
     parts.push([sphere(0.075, 0xfffaff, 20, 14), new THREE.Matrix4().setPosition(f), 'glow'], [sphere(0.045, 0xffffff, 14, 10), new THREE.Matrix4().setPosition(f.clone().add(V3(0, 0, 0.04))), 'glow']);
     for (const sg of [-1, 1]) parts.push(aim(leafGeometry(0.75, 0.8, 0xd9c6ff, 0xf6f0ff, true), f.clone().add(V3(sg * 0.04, 0.03, -0.03)), V3(sg, 0.75, -0.25), V3(0, 0, 1), 0.17, 0.17, 0.17));
-    [[0.14, 0.06, 0.04, 0.045], [-0.1, 0.16, 0.02, 0.035], [0.05, -0.16, 0.05, 0.03], [0.26, -0.18, -0.04, 0.026], [0.4, -0.32, -0.1, 0.022]].forEach(([dx, dy, dz, r], i) =>
-      parts.push([puffyStar(r, i % 2 ? 0xffd2f2 : 0xfff2a8, 0xffffff), M4(f.x + dx, f.y + dy, f.z + dz, 0, i * 0.7, 1, 1, 1), 'glow']));
     // the whole cairn a good size on the head
     return moveParts(parts, new THREE.Matrix4().makeTranslation(0, Y, 0).multiply(new THREE.Matrix4().makeScale(1.4, 1.4, 1.4)).multiply(new THREE.Matrix4().makeTranslation(0, -Y - 0.04, 0)));
   },
@@ -639,8 +622,6 @@ const CROWNS = {
       const { p, n } = onCone(t, th); parts.push(aim(puffyStar(r, gold, 0xfff6c8), p.addScaledVector(n, 0.01), n, V3(0, 1, 0), 1, 1, 1, 'glow'));
     });
     { const { p, n } = onCone(0.3, 0.05); parts.push(aim(crescentGeo(0.1, 0.036, gold), p.addScaledVector(n, 0.02), n, V3(0, 1, 0), 1, 1, 1, 'glow')); }
-    // a tilted ring of little stars orbiting the hat
-    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, p = V3(Math.cos(a) * 0.74, 0.42 + Math.sin(a) * 0.74 * Math.sin(0.32), Math.sin(a) * 0.74 * Math.cos(0.32)); parts.push([puffyStar(0.04 + (i % 3) * 0.01, gold, 0xffffff), M4(p.x, p.y, p.z, 0, -a, 1, 1, 1), 'glow']); }
     return moveParts(parts, M4(0, Y - 0.13, 0, -0.05, -0.2, 1, 1, 1).multiply(rotZ(-0.06)));
   },
   // Comet Kiki: a plump gold star with three tails streaming back over its head, gold to pink to lilac.
@@ -651,7 +632,6 @@ const CROWNS = {
       const pts = [sc.clone().add(V3(0, 0, -0.02)), sweep(0.3, 0.1), sweep(0.62, 0.08), sweep(0.9, -0.06), sweep(1.12, -0.26)];
       parts.push([taperTube(pts, 0.12, 0.014, t => C(look.c1).lerp(C(0xff9fd6), smooth(0.05, 0.55, t)).lerp(C(0xa98bff), smooth(0.5, 1, t)), 44, 12), new THREE.Matrix4()]);
     });
-    [[-0.5, 0.62, -0.25, 0.04], [-0.78, 0.36, -0.5, 0.035], [-0.3, 0.78, -0.45, 0.03], [-1.0, 0.18, -0.62, 0.03], [-0.62, 0.15, -0.2, 0.025]].forEach(([x, y, z, r], i) => parts.push([puffyStar(r, i % 2 ? 0xffd2f2 : 0xfff2a8, 0xffffff), M4(x, Y + y, z, 0, i, 1, 1, 1), 'glow']));
     return parts;
   },
   // Clown Town Coco: a celestial jester's hat: midnight and violet halves, two floppy points with gold star bells, a
@@ -735,7 +715,6 @@ const CROWNS = {
       return out;
     };
     const s0 = 1, parts = moveParts(flake(s0), M4(0, Y + 0.08 + 0.55 * s0, 0.02, 0, 0.35, 1, 1, 1).multiply(rotZ(Math.PI / 6 + Math.PI / 2)));
-    parts.push(...moveParts(flake(0.34), M4(-0.5, Y + 0.42, 0.16, 0, -0.4, 1, 1, 1).multiply(rotZ(0.3))), ...moveParts(flake(0.26), M4(0.5, Y + 0.86, -0.04, 0, 0.6, 1, 1, 1).multiply(rotZ(-0.2))));
     return parts;
   },
 
@@ -754,7 +733,6 @@ const CROWNS = {
       const m = M4(Math.cos(a) * d, Y - 0.06, Math.sin(a) * d, 0, 0, 1, 1, 1).multiply(new THREE.Matrix4().makeRotationAxis(V3(Math.sin(a), 0, -Math.cos(a)), centre ? 0 : -0.3));
       parts.push([g, m], [inner, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.02, 0.08)), 'glow']); // the hot heart of the flame glows
     }
-    for (let i = 0; i < 4; i++) { const a = i * 1.9 + 0.5, r = 0.18 + (i % 2) * 0.16; parts.push([sphere(0.022 + (i % 2) * 0.012, i % 2 ? look.c2 : 0xfff6c8, 8, 6), new THREE.Matrix4().setPosition(Math.cos(a) * r, Y + 0.78 + i * 0.12, Math.sin(a) * r * 0.6), 'glow']); } // sparks
     return parts;
   },
   bonfire(look, R, Y) {
@@ -772,8 +750,6 @@ const CROWNS = {
   bolt(look, R, Y) {
     const n = look.c3 || 1, parts = [];
     for (let i = 0; i < n; i++) { const side = n === 1 ? 0 : (i - (n - 1) / 2), h = side === 0 ? 1.0 : 0.7; parts.push([boltGeo(h, look.c1, look.c2), M4(side * 0.32, Y - 0.05, side * -0.05, 0, side * 0.5, 1, 1, 1).multiply(new THREE.Matrix4().makeRotationZ(-side * 0.45))]); }
-    // electric sparks crackling round them (they glow)
-    for (let i = 0; i < 6 + n * 2; i++) { const a = i * 2.3 + 0.4, r = 0.3 + (i % 3) * 0.12; parts.push([puffyStar(0.028 + (i % 2) * 0.016, 0xfff27a, 0xffffff, 0.6), M4(Math.cos(a) * r, Y + 0.25 + (i % 4) * 0.2, Math.sin(a) * r * 0.7, 0, a, 1, 1, 1), 'glow']); }
     return parts;
   },
   cloud(look, R, Y) {
@@ -877,14 +853,28 @@ export function glowShell(geometry, intensity = 1.4, power = 2.2, color = 0x7a00
 }
 
 // ---------- Kiki ----------
+// Kikis are shaded like Pokémon (owner: "clean silhouettes the way Pokémon are … they always look super over exposed.
+// I need some semblance of contrast and lighting and shadows"): soft cel shading (a lit side, a soft but definite
+// shadow side), a faint rim, an ink outline, and real shadows in close-ups (kikiLights). No reflections or sheen.
+const KIKI_RAMP = (() => { const d = new Uint8Array([72, 84, 104, 214, 242, 255]); const t = new THREE.DataTexture(d, 6, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; })();
+export function kikiToon(params, rim = 0.12) {
+  const m = new THREE.MeshToonMaterial({ gradientMap: KIKI_RAMP, ...params });
+  m.onBeforeCompile = sh => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += diffuseColor.rgb * pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.) * ${rim.toFixed(2)};`);
+  };
+  m.customProgramCacheKey = () => 'kikiToon' + rim;
+  return m;
+}
+const KIKI_INK = 0.0085; // outline width, a share of the screen height
 const kikiMats = new Map();
 function matsFor(key, look) {
   if (kikiMats.has(key)) return kikiMats.get(key);
   const { map, normal } = faceTextures(look);
   const m = {
-    body: plush({ map, normalMap: normal, normalScale: new THREE.Vector2(0.9, 0.9), vertexColors: true }),
-    limb: plush({ color: look.body }),
-    leaf: plush({ color: 0xffffff, vertexColors: true, roughness: 0.28, side: THREE.DoubleSide }, 0.3),
+    body: kikiToon({ map, normalMap: normal, normalScale: new THREE.Vector2(0.9, 0.9), vertexColors: true }),
+    limb: kikiToon({ color: look.body }),
+    leaf: kikiToon({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }, 0.1),
   };
   kikiMats.set(key, m);
   return m;
@@ -908,8 +898,11 @@ export function makeKiki(id, height = 0.42, sparkle = false) {
     const pivot = new THREE.Object3D(); pivot.position.set(x, y, 0.05); pivot.rotation.z = rz; pivot.userData.rest = rz;
     pivot.add(new THREE.Mesh(armGeometry(), m.limb)); model.add(pivot); arms.push(pivot);
   }
-  { const cg = crownGeometry(id, look, key); model.add(new THREE.Mesh(cg.main, m.leaf)); if (cg.glow) model.add(new THREE.Mesh(cg.glow, glowMaterial())); }
-  if (look.glow) { const s = glowShell(eggGeometry(), 1.4, 2.2, look.glow === true ? 0x7a00ff : look.glow); s.scale.set(1.22, 1.14, 1.22); s.position.y = -0.05; model.add(s); root.userData.glow = s; }
+  { const cg = crownGeometry(id, look, key); model.add(new THREE.Mesh(cg.main, m.leaf)); if (cg.glow) { const gm = new THREE.Mesh(cg.glow, glowMaterial()); gm.userData.noInk = true; model.add(gm); } }
+  // a clean silhouette: an ink outline round the body, feet, arms and crown; and they cast and catch real shadows
+  model.traverse(o => { if (!o.isMesh || o.userData.noInk || !o.material.isMeshToonMaterial) return; o.castShadow = o.receiveShadow = true;
+    addInkNormals(o.geometry); const ink = new THREE.Mesh(o.geometry, inkMaterial(KIKI_INK)); ink.userData.ink = ink.userData.noVortex = true; ink.renderOrder = -1; ink.position.copy(o.position); ink.quaternion.copy(o.quaternion); ink.scale.copy(o.scale); o.parent.add(ink); });
+  if (look.glow) { const s = glowShell(eggGeometry(), 0.8, 2.6, look.glow === true ? 0x7a00ff : look.glow); s.scale.set(1.18, 1.1, 1.18); s.position.y = -0.05; model.add(s); root.userData.glow = s; } // (a softer aura: it fogged the outline)
   let twinkle = null;
   if (sparkle) {
     twinkle = new THREE.Group(); model.add(twinkle);
@@ -1122,7 +1115,8 @@ export function vortexify(obj) {
     };
     o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
   });
-  return { set(suck, centre, axis, time) { U.vxSuck.value = suck; U.vxC.value.copy(centre); U.vxAx.value.copy(axis).normalize(); U.vxT.value = time; } };
+  const inks = []; obj.traverse(o => { if (o.userData.ink) inks.push(o); });
+  return { set(suck, centre, axis, time) { U.vxSuck.value = suck; U.vxC.value.copy(centre); U.vxAx.value.copy(axis).normalize(); U.vxT.value = time; for (const o of inks) o.visible = suck <= 0; } };
 }
 export const easeOutBack = (t, s = 1.70158) => { t = Math.min(1, Math.max(0, t)) - 1; return t * t * ((s + 1) * t + s) + 1; };
 
@@ -1756,3 +1750,19 @@ export { THREE };
 
 /** Free an object's own shapes from the graphics chip when it leaves for good (shared shapes stay). */
 export function dropShapes(root) { root.traverse(o => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); }); }
+
+/** Lights for a Kiki close-up (its page, the caught screen, battles, hatching): replaces a stage's soft default light
+ *  with a strong key from up front-left that casts real shadows (the crown on the head, the Kiki on its stand), a dim
+ *  cool fill so the shadow side stays dark but coloured, and a back light that edges the silhouette. */
+export function kikiLights(scene, renderer, size = 1.6, target = new THREE.Vector3(0, 0.7, 0)) {
+  for (const o of [...scene.children]) if (o.isLight) scene.remove(o);
+  if (renderer) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
+  scene.environmentIntensity = Math.min(scene.environmentIntensity ?? 1, 0.3);
+  scene.add(new THREE.HemisphereLight(0xd6dcff, 0x5c4c80, 0.7));
+  const key = new THREE.DirectionalLight(0xfff0dc, 2.7); key.position.copy(target).add(new THREE.Vector3(-2.2, 3.4, 2.9)); key.target.position.copy(target);
+  key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02; key.shadow.radius = 3;
+  const sc = key.shadow.camera; sc.left = sc.bottom = -size; sc.right = sc.top = size; sc.near = 0.5; sc.far = 14; sc.updateProjectionMatrix();
+  const rim = new THREE.DirectionalLight(0xc8dcff, 1.5); rim.position.copy(target).add(new THREE.Vector3(2.6, 1.8, -3.2)); rim.target.position.copy(target);
+  scene.add(key, key.target, rim, rim.target);
+  return key;
+}
