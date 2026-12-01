@@ -724,7 +724,7 @@ shadow; and floating bits (orbiting stars, sparks, spray, sparkle trails) and fi
   of the cairn and its fronds have fewer, bigger leaflets; the moons sit on the head; the lily and lotus flowers tip
   towards you; Aurora's ribbons are solid. Soft auras (look.glow) are dimmer so they don't fog the outline.
 
-## 45. No outline, Kikis keep their species, rounder heads, a livelier spin (owner)
+## 45. No outline, Kikis keep their species, round arm tips, a livelier spin (owner)
 
 Owner: "I don't like the black stroke around them. And I'm noticing when I go to capture a Kiki it switches to
 another." "Make sure all the geometry is correctly sitting, I'm noting weird hair and some weird stuff in the arms
@@ -736,9 +736,10 @@ be a little more energetic."
   change between seeing it on the map and opening the catch. A spawn now keeps the species it first showed for the
   rest of the session (the map and the catch scene share the memory), and a marker whose species did change is
   rebuilt rather than left showing the old one.
-- Head tops: the egg body's top was a point, so crowns, hats and moons perched on a nipple. The top is now a dome
-  (still Kiki's pear shape): every crown sits on a rounded head. Arms end in a proper round tip (a half ball as wide
-  as the arm) instead of a flattened cone, so they read as soft mitts, not stumps.
+- Body shape: Kikis are egg shaped (section 2; owner: "they are egg shaped"). A rounder, domed top was tried and
+  undone the same day: the body is the egg from the official art again, narrower at the top and broad at the bottom,
+  and the crowns are seated for it. Arms end in a proper round tip (a half ball as wide as the arm) instead of a
+  flattened cone, so they read as soft mitts, not stumps.
 - People's hair: the undercut's shaved back and sides showed blotchy leftovers; the hair now stops at a clean shaved
   line a little higher on the head (for men and women), so the scalp shows clean below it. Arms hang just clear of
   the body when standing, so the hands never sink into the hips.

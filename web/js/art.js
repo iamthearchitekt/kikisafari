@@ -128,8 +128,8 @@ function eggGeometry() {
     for (let i = 0; i <= 40; i++) {
       const a = i / 40 * Math.PI, y = -Math.cos(a) * EGG_H, k = y / EGG_H, sa = Math.sin(a);
       const full = k < 0 ? Math.pow(sa, 0.78) : sa;
-      // (a softer top than before: still Kiki's pear, but a dome, not a point, for crowns and hats to sit on)
-      pts.push(new THREE.Vector2(Math.max(1e-4, 1.04 * full * (1 - 0.07 * k) * (k > 0 ? 1 - 0.05 * k * k : 1)), y));
+      // (an egg, like the official art: narrower at the top, broad and heavy at the bottom; owner: "they are egg shaped")
+      pts.push(new THREE.Vector2(Math.max(1e-4, 1.04 * full * (1 - 0.16 * k) * (k > 0 ? 1 - 0.24 * k * k : 1)), y));
     }
     const g = new THREE.LatheGeometry(pts, 48); g.rotateY(Math.PI);
     const p = g.attributes.position, cols = [];
