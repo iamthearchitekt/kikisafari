@@ -837,3 +837,31 @@ Each shown to the owner as a picture first, then pushed together (owner: "let's 
   wave grows out of the head (a root carrying on into it, flaring a little) and stays a tube all the way round the curl
   to a rounded foam tip (it thinned to an open, paper-thin sheet); Tide Kiki's side waves sit further in and lean out.
 - Disco Den Dottie: no lantern dangling from the antenna (owner: "I hate the little ball dangling").
+
+## 49. Battles on the grass, elemental auras, portal magic, Kikis that move, the evolution, softer menus (owner)
+
+Owner: "ignore 5 [the spin sounds], and yes to removing the battle bases, do the rest, go"; each shown as a picture or
+clip, then "push it all".
+- Battles and raids: no stone daises; both Kikis stand on the grass.
+- Battle card fix (owner: "why is the bottom UI an oval during the battle?"): your Kiki's card shared the class name of
+  the map's round explorer button (.me) and was squashed into its circle; the battle cards are .b-me / .b-them now.
+- Elemental auras, catches only (aura.js; owner: "an orange glow to the fire Kiki etc., just in the capture scenes"): a
+  glow behind Kiki in its element's colour, a rim of that light on its outline, and its own particles round its sides
+  and back (never across its face): Ember rising embers, Water bubbles, Leaf drifting leaves, Spark crackles, Stone
+  grit, Moon circling motes. It goes with Kiki into the portal.
+- Portal magic (owner: "the capture portal needs some magic shaders, like the supply rune thing sort of; when the Kiki
+  goes in the rune it needs to glow and pulse"): when the portal opens Kiki fills with ultraviolet light from inside
+  and pulses (vortexify glow); the supply stop's shader (stopfx.js makeFx) is drawn round the portal as it opens and
+  swallows Kiki, then flashes and sends out a shockwave as the stone seals.
+- Kikis keep moving while you try to catch them (owner: "the Kikis have to emote while they wait … I mean like
+  movement, instead of just standing there"): sidesteps, lunges at you, big jumps, bouncing, spin jumps, wiggles and
+  twirls, one after another with short pauses; a startled hop back after a missed throw. (Speech bubbles were tried
+  first and dropped: not what was meant.)
+- Evolution (owner: "the evolution sequence is super weak"): full screen in the supply stop's ultraviolet light; Kiki
+  fills with light into a glowing silhouette as light is pulled into it, pulsing; it flickers between its old and new
+  shape faster and faster with ticks and a rumble; a flash, a shockwave, sparkles, a chime and a big buzz, and the new
+  Kiki stands there in full colour, bigger, dancing; "Congratulations!" and Continue, back to its page.
+- Menus and pop-ups: thin outlines and soft shadows (--line, --lift, --lift-sm) in place of thick navy outlines on hard
+  navy slabs; slightly rounder cards; a gentler press on buttons. Same layout and colours.
+- Fix: a comment in the supply stop shader had swallowed the rest of its line, so it didn't compile and the spin's light
+  show never appeared (the same kind of slip as the music's). Recent changes were checked for any more of these.
