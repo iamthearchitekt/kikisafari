@@ -253,7 +253,7 @@ export const WORLD_SEED = 'KIKISAFARI-1';
 /** Everything near the player: Kikis, supply stops and Rune Circles (real landmarks when map data is loaded). */
 /** Rune Circles placed by hand, for everyone (added at the owner's request; landmark circles come from the map data). */
 export const FIXED_CIRCLES = [
-  { id: 'circle:fixed:oregon-ave', name: 'Oregon Avenue Rune Circle', where: { lat: 39.228089, lon: -76.661659 } },
+  { id: 'circle:fixed:oregon-ave', name: 'Oregon Avenue Rune Circle', where: { lat: 39.228306, lon: -76.661641 } },
 ];
 export function nearby(me, now, { home = null, progress = null, caught = new Set(), data = null, range = NEARBY, boost = null, featured = null, memo = null } = {}) {
   const mods = { boost, featured };
