@@ -4,8 +4,8 @@ import { playMusic } from './music.js';
 import * as THREE from '../vendor/three.module.min.js';
 import * as C from './core.js';
 import * as R from './rules.js';
-import { makeKiki, KikiMotion, Sparkles, portrait, kikiLights } from './art.js';
-import { $, toast, panel, hx, sfx, voice, pop, shake, reducedMotion, wait, debug } from './services.js';
+import { makeKiki, KikiMotion, Sparkles, portrait, kikiLights, vortexify } from './art.js';
+import { $, toast, panel, hx, sfx, voice, pop, shake, reducedMotion, wait, debug, vibe } from './services.js';
 import { liveStage, levelUps, guide, confirm } from './ui.js';
 import { spiralRite } from './rite.js';
 import { meadow } from './meadow.js';
@@ -87,18 +87,63 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
       return { update(dt, t) {
         for (const k of [A, B]) if (k && k.userData.aura) k.userData.aura.update(dt, t); // (their elements' auras)
         md.update(dt, t);
-        if (A) { A.position.set(PA.x + slide, PA.y, PA.z); slide += (slideTo - slide) * Math.min(1, dt * 14); if (Math.abs(slideTo) > 0 && Math.abs(slide - slideTo) < 0.02) slideTo = 0; A.scale.setScalar(A.userData.s * (1 + flashA * 0.12)); flashA = Math.max(0, flashA - dt * 4); motA.update(dt); }
-        if (B) { B.scale.setScalar(B.userData.s * (1 + flashB * 0.12)); flashB = Math.max(0, flashB - dt * 4); motB.update(dt); }
+        for (const k of [A, B]) if (k && k.userData.defeat) defeatStep(k, dt);
+        if (A && !A.userData.defeat) { A.position.set(PA.x + slide, PA.y, PA.z); slide += (slideTo - slide) * Math.min(1, dt * 14); if (Math.abs(slideTo) > 0 && Math.abs(slide - slideTo) < 0.02) slideTo = 0; A.scale.setScalar(A.userData.s * (1 + flashA * 0.12)); flashA = Math.max(0, flashA - dt * 4); motA.update(dt); }
+        if (B && !B.userData.defeat) { B.scale.setScalar(B.userData.s * (1 + flashB * 0.12)); flashB = Math.max(0, flashB - dt * 4); motB.update(dt); }
         for (let i = shots.length - 1; i >= 0; i--) { const s = shots[i]; s.t += dt / s.dur; if (s.t >= 1) { scene.remove(s.m); shots.splice(i, 1); sparkles.burst(s.to, s.big ? 30 : 10, s.col, s.big ? 0.12 : 0.06, s.big ? 1.4 : 0.7, 0.6); continue; } s.m.position.lerpVectors(s.from, s.to, s.t).y += Math.sin(s.t * Math.PI) * (s.big ? 0.5 : 0.2); }
         sparkles.update(dt);
       }, scene };
     });
     const scene = st.api.scene;
+    // A Kiki is beaten (owner: "I need a better animation for when the enemy Kiki is defeated, it's kind of doofy"): it
+    // flinches back from the last hit, flashes white, spins up off the ground shrinking away, and bursts into sparkles and
+    // light in its element's colour. Your own Kiki fainting is gentler: a flinch, then it sinks down and fades in a little
+    // shimmer of white.
+    let flashTex = null;
+    const flashAt = (pos, color, size) => {
+      flashTex ||= (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.position.copy(pos); scene.add(sp);
+      const t0 = performance.now(); const f = () => { const k = (performance.now() - t0) / 700; if (k >= 1) { scene.remove(sp); sp.material.dispose(); return; } sp.scale.setScalar(size * (0.4 + 1.4 * k)); sp.material.opacity = 1 - k * k; requestAnimationFrame(f); }; f();
+    };
+    /** Run fn once every defeat that's playing has finished (and its burst has had a moment to show), however fast or
+     *  slow this phone draws. */
+    const afterDefeats = fn => { const t0 = performance.now(); const chk = () => { const busy = [A, B].some(k => k && k.userData.defeat && (!k.userData.defeat.burst || performance.now() - k.userData.defeat.burstAt < 800)); if (busy && performance.now() - t0 < 6000) setTimeout(chk, 80); else fn(); }; chk(); };
+    const startDefeat = (side, k) => {
+      if (!k || k.userData.defeat) return;
+      const at = side ? PA : PB, back = new THREE.Vector3(k.position.x - at.x, 0, k.position.z - at.z).normalize();
+      k.userData.defeat = { t: 0, side, pos: k.position.clone(), back, rot0: k.rotation.y, vx: vortexify(k), burst: false };
+      if (k.userData.aura) k.userData.aura.visible = false;
+    };
+    const defeatStep = (k, dt) => {
+      const D = k.userData.defeat, s0 = k.userData.s, h = k.userData.h || 0.8, gentle = !D.side, quick = reducedMotion(); D.t += dt; const t = D.t;
+      if (D.burst) return;
+      if (t < 0.18) { // the flinch
+        const f = t / 0.18; k.position.copy(D.pos).addScaledVector(D.back, 0.2 * Math.sin(f * Math.PI / 2));
+        k.scale.set(s0 * (1 + 0.14 * f), s0 * (1 - 0.18 * f), s0 * (1 + 0.14 * f)); D.vx.glow((gentle ? 0.8 : 2.2) * f, t);
+        return;
+      }
+      const f = Math.min(1, (t - 0.18) / (gentle ? 0.75 : 0.7)), e = f * f;
+      k.position.copy(D.pos).addScaledVector(D.back, 0.2);
+      if (gentle) { k.position.y -= 0.25 * h * e; k.rotation.z = (D.side ? -1 : 1) * 0.35 * e; k.scale.setScalar(s0 * Math.max(0.0001, 1 - e)); D.vx.glow(0.8 + 0.6 * f, t); }
+      else { k.position.y += (quick ? 0.3 : 0.9) * h * e; if (!quick) k.rotation.y = D.rot0 + 14 * e; k.scale.setScalar(s0 * Math.max(0.0001, 1 - e * e)); D.vx.glow(2.2 + 1.6 * f, t); }
+      if (f >= 1) {
+        D.burst = true; D.burstAt = performance.now(); k.visible = false;
+        const pos = k.position.clone().add(new THREE.Vector3(0, gentle ? 0.15 : 0.35 * h, 0)), col = new THREE.Color(R.ELEMENT_COLOR[k.userData.el] || '#ffffff').getHex();
+        if (gentle) { sparkles.burst(pos, 16, 0xffffff, 0.06, 0.6, 0.9); sfx('fizzle', 0.4); hx.warning(); }
+        else {
+          // (sized for the far side of the arena, about 5 m from the camera)
+          sparkles.burst(pos, 46, col, 0.17, 2.6, 1.2); sparkles.burst(pos, 30, 0xffffff, 0.12, 3.2, 0.9); sparkles.burst(pos, 20, 0xffe27a, 0.1, 1.8, 1.1);
+          flashAt(pos, col, 3.4 * h); sfx('burst', 0.55); sfx('climax', 0.35); vibe([40, 30, 90]);
+          if (!quick) shake(q('.bstage'), 8, 300);
+        }
+      }
+    };
     const put = (side, f) => {
       const old = side ? B : A; if (old) scene.remove(old);
       const h = side ? (raid ? 1.12 : 0.8) : 0.7, k = makeKiki(f.sp, h, f.sparkle), pos = side ? PB : PA; k.position.copy(pos);
       k.rotation.y = Math.atan2((side ? PA : PB).x - pos.x, (side ? PA : PB).z - pos.z); k.userData.s = k.scale.x; scene.add(k);
       k.userData.aura = addAura(k, C.variant(f.sp).element, reducedMotion()); // its element's glow and particles, as in catches (aura.js)
+      k.userData.el = C.variant(f.sp).element; k.userData.h = h;
       const m = new KikiMotion(k, reducedMotion);
       if (side) { B = k; motB = m; } else { A = k; motA = m; }
     };
@@ -137,9 +182,9 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
           if (e.charged && e.side === 0) pop(R.MOVES[att.el][1] + '!', R.ELEMENT_COLOR[att.el]);
         } else if (e.type === 'telegraph') { q('.btele').hidden = false; q('.btele').textContent = '!'; sfx('portal', 0.35); hx.warning(); setTimeout(() => { q('.btele').hidden = true; }, e.left * 1000); }
         else if (e.type === 'dodge') { slideTo = slide > 0 ? -0.55 : 0.55; sfx('throw', 0.3); }
-        else if (e.type === 'faint') { const m = e.side ? motB : motA, k = e.side ? B : A; m.stop(); k.rotation.z = e.side ? -1.4 : 1.4; sfx('breakout', 0.4); }
-        else if (e.type === 'switch') setTimeout(() => { put(e.side, e.who); (e.side ? motB : motA).play((e.side ? motB : motA).tinyHops()); toast(e.side ? `They sent out ${e.who.name}!` : `Go, ${e.who.name}!`, 1600); }, 700);
-        else if (e.type === 'end') end(e.win ? 'win' : e.timeout ? 'timeout' : 'lose');
+        else if (e.type === 'faint') { const m = e.side ? motB : motA, k = e.side ? B : A; m.stop(); startDefeat(e.side, k); sfx(e.side ? 'suck' : 'breakout', 0.4); }
+        else if (e.type === 'switch') afterDefeats(() => { put(e.side, e.who); (e.side ? motB : motA).play((e.side ? motB : motA).tinyHops()); toast(e.side ? `They sent out ${e.who.name}!` : `Go, ${e.who.name}!`, 1600); }); // (once the defeat has played)
+        else if (e.type === 'end') { const r = e.win ? 'win' : e.timeout ? 'timeout' : 'lose'; afterDefeats(() => end(r)); }
       }
       hud();
     };

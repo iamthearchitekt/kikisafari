@@ -1069,13 +1069,13 @@ export function makeRuneStone(radius = 0.04, tier = 'rune') {
   const mat = runeMaterial(0, radius, tier);
   body.add(new THREE.Mesh(geo, mat));
   const halo = glowShell(geo, 1.1, 1.6, (STONE_LOOK[tier] || STONE_LOOK.rune).g); halo.scale.setScalar(1.45); body.add(halo);
-  g.userData = { body, mat, halo, boost: 0, tier, glowK: 1 }; // (glowK: how strong the halo is; the stone in your hand is softer)
+  g.userData = { body, mat, halo, boost: 0, tier, glowK: 1, hold: 0 }; // (glowK: how strong the halo is, softer in your hand; hold: a lasting glow, building through the wobbles)
   g.userData.flash = (a = 2.5) => { g.userData.boost = Math.max(g.userData.boost, a); };
   g.userData.update = (dt, time) => {
     g.userData.boost = Math.max(0, g.userData.boost - dt * 4);
     const beat = 0.5 + 0.5 * Math.sin(time * Math.PI * 2 * 70 / 60);
-    mat.uniforms.glow.value = 1.0 + 0.4 * beat + g.userData.boost;
-    halo.userData.setIntensity((0.9 + 0.3 * beat) * g.userData.glowK + g.userData.boost * 0.5);
+    mat.uniforms.glow.value = 1.0 + 0.4 * beat + g.userData.boost + g.userData.hold;
+    halo.userData.setIntensity((0.9 + 0.3 * beat) * g.userData.glowK + g.userData.boost * 0.5 + g.userData.hold * 0.6);
   };
   return g;
 }
@@ -1132,6 +1132,34 @@ export function makePortal(size = 1) {
     if (camera) g.quaternion.copy(camera.quaternion);
   };
   return g;
+}
+/** Light on the ground under the Rune Stone while it holds a Kiki (owner: "after the portal animation the rune stone on
+ *  the ground needs to glow and do a cool shader animation"): a ring of runes turning round it, spiral arms of
+ *  ultraviolet light winding in, a bright heart under the stone, and a ripple of light racing out across the ground on
+ *  each knock. Lies flat; size is its width (m). glow.k sets how bright, glow.pulse(time) sends a ripple, glow.update(time). */
+export function makeRuneGlow(size = 1.2) {
+  const u = { t: { value: 0 }, k: { value: 0 }, P: { value: new THREE.Vector4(-9, -9, -9, -9) } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `uniform float t, k; uniform vec4 P; varying vec2 vUv;
+      float rip(float r, float age){ if (age < 0. || age > 1.3) return 0.; return exp(-pow((r - age * .9) * 16., 2.)) * (1. - age / 1.3); }
+      void main(){
+        vec2 c = vUv * 2. - 1.; float r = length(c); if (r > 1.) discard; float a = atan(c.y, c.x);
+        float ring = exp(-pow((r - .36) * 34., 2.)) + .6 * exp(-pow((r - .5) * 50., 2.));
+        float runes = smoothstep(.35, .5, abs(fract(a * 14. / 6.2831853 + t * .12) - .5)) * exp(-pow((r - .43) * 30., 2.));
+        float arms = pow(.5 + .5 * sin(a * 3. + log(r + .04) * 3.2 - t * 2.4), 5.) * smoothstep(.62, .06, r);
+        float core = exp(-r * 7.) * (.8 + .2 * sin(t * 9.));
+        float w = rip(r, t - P.x) + rip(r, t - P.y) + rip(r, t - P.z) + rip(r, t - P.w);
+        vec3 uvc = vec3(.46, .12, 1.), hot = vec3(.82, .66, 1.);
+        vec3 col = uvc * (ring * .9 + runes * 1.1 + arms * .55) * k + hot * core * k + mix(uvc, hot, .45) * w * 1.6;
+        gl_FragColor = vec4(col * smoothstep(1., .82, r), 1.);
+      }` }));
+  m.rotation.x = -Math.PI / 2; m.renderOrder = 3;
+  let n = 0;
+  m.userData = { u, get k() { return u.k.value; }, set k(v) { u.k.value = v; },
+    pulse(time) { const v = u.P.value; ['x', 'y', 'z', 'w'].forEach((c, i) => { if (i === n % 4) v[c] = time; }); n++; },
+    update(time) { u.t.value = time; } };
+  return m;
 }
 /**
  * Get a Kiki ready to be sucked into a portal (owner: "distorts the Kiki like when people get sucked into Jumanji").

@@ -8,7 +8,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import * as C from './core.js';
 import * as R from './rules.js';
-import { makeKiki, KikiMotion, makeRuneStone, makePortal, vortexify, makeTreat, cosmicCanvas, portrait, easeOutBack, BODY_H, GROUND, dropShapes, kikiLights } from './art.js';
+import { makeKiki, KikiMotion, makeRuneStone, makePortal, makeRuneGlow, vortexify, makeTreat, cosmicCanvas, portrait, easeOutBack, BODY_H, GROUND, dropShapes, kikiLights } from './art.js';
 import { EYE } from './world.js';
 import { $, hx, sfx, voice, pop, shake, toast, tuning, reducedMotion, settings, view } from './services.js';
 import { liveStage } from './ui.js';
@@ -392,7 +392,9 @@ export class Encounter {
     sun.target.position.copy(p); sun.position.copy(p).add(new THREE.Vector3(-1.6, 3.6, 2.2)); sun.target.updateMatrixWorld();
   }
   update(dt, time) {
+    this.now = time;
     if (this.aura) this.aura.update(dt, time);
+    if (this.rg) this.rg.userData.update(time);
     if (this.fx) this.drawFx(dt);
     this.clock += dt;
     if (this.kiki) this.keepShadow();
@@ -476,7 +478,7 @@ export class Encounter {
     if (o.result === 'fled') { this.finish('fled'); return; }
     this.settle(); this.kiki.visible = true; this.motion.idling = true;
     if (o.result === 'missed') { this.motion.play(this.motion.surprised()); this.motion.next = 0.8; } // (startled by the stone whizzing past)
-    this.state = 'ready'; this.stone.scale.setScalar(1); this.stone.userData.body.rotation.set(0, 0, 0); this.recolor(); this.stones();
+    this.state = 'ready'; this.stone.scale.setScalar(1); this.stone.userData.body.rotation.set(0, 0, 0); this.stone.userData.glowK = 0.5; this.stone.userData.hold = 0; if (this.rg) this.rg.visible = false; this.recolor(); this.stones();
     if (this.raid ? this.raidStones <= 0 : !(app.progress.items[this.stoneId] > 0)) this.outOfStones();
   }
 
@@ -529,19 +531,29 @@ export class Encounter {
         const from = st.position.clone(), to = new THREE.Vector3(from.x, -EYE + STONE_R * 0.42, from.z);
         await this.anim(d, k => { const kk = Math.min(1, k / 0.7); st.position.lerpVectors(from, to, kk * kk).y += k < 0.7 ? 0 : Math.sin((k - 0.7) / 0.3 * Math.PI) * 0.025; });
         st.quaternion.setFromEuler(new THREE.Euler(0, Math.atan2(-toCam.x, -toCam.z), 0)); st.userData.body.rotation.set(0, 0, 0);
-        return;
+        // it lands, and lights up: its spiral glows and a rune of light opens on the ground under it
+        st.userData.glowK = 1; st.userData.hold = 0.8; st.userData.flash(2.5);
+        if (!this.rg) { this.rg = makeRuneGlow(1.3); this.group.add(this.rg); }
+        this.rg.position.set(to.x, -EYE + 0.004, to.z); this.rg.visible = true; this.rg.userData.k = 0; this.rg.userData.pulse(this.now);
+        return this.anim(0.35, k => { this.rg.userData.k = 0.7 * k; });
       }
       case 'wobble': {
         const amp = (reduced ? 10 : 24) * Math.PI / 180, dir = s.index % 2 ? 1 : -1; let knocked = false;
-        await this.anim(d, k => { st.userData.body.rotation.z = Math.sin(k * Math.PI * 2) * amp * dir * (k < 0.75 ? 1 : (1 - k) * 4); if (!knocked && k > 0.25) { knocked = true; st.userData.flash(1.6); } });
+        // each knock: a flash, a ripple of light racing out across the ground, and the glow building
+        await this.anim(d, k => { st.userData.body.rotation.z = Math.sin(k * Math.PI * 2) * amp * dir * (k < 0.75 ? 1 : (1 - k) * 4); if (!knocked && k > 0.25) { knocked = true; st.userData.flash(2.2); st.userData.hold = Math.min(2.4, st.userData.hold + 0.5); if (this.rg) { this.rg.userData.pulse(this.now); this.rg.userData.k = Math.min(1.6, this.rg.userData.k + 0.3); } } });
         st.userData.body.rotation.z = 0;
         return this.anim(0.18, () => {});
       }
       case 'burst':
-        st.userData.flash(4); this.sparkles.burst(st.position.clone().setY(st.position.y + 0.03), 30, 0x7a00ff, 0.04, 0.9, 0.8); this.sparkles.burst(st.position.clone(), 16, 0xffd966, 0.03, 0.7, 0.7);
-        await this.anim(d, k => st.scale.setScalar((1 + (1 - Math.pow(1 - k, 3)) * 0.6) * (1 - k)));
-        st.visible = false; return;
+        // caught: the rune flares, two ripples race out, and the stone bursts in a shower of light
+        st.userData.flash(6); this.sparkles.burst(st.position.clone().setY(st.position.y + 0.03), 30, 0x7a00ff, 0.04, 0.9, 0.8); this.sparkles.burst(st.position.clone(), 16, 0xffd966, 0.03, 0.7, 0.7);
+        this.sparkles.burst(st.position.clone().setY(st.position.y + 0.05), 24, 0xffffff, 0.03, 1.2, 0.6);
+        if (this.rg) { this.rg.userData.pulse(this.now); setTimeout(() => this.rg && this.rg.userData.pulse(this.now), 140); }
+        await this.anim(d, k => { st.scale.setScalar((1 + (1 - Math.pow(1 - k, 3)) * 0.6) * (1 - k)); if (this.rg) this.rg.userData.k = 1.6 + 2.4 * Math.sin(Math.min(1, k * 1.6) * Math.PI / 2) * (1 - k); });
+        st.visible = false; if (this.rg) this.rg.visible = false; return;
       case 'popOpen': {
+        // broke out: the light goes out of the stone and the rune under it
+        st.userData.hold = 0; if (this.rg) { const k0 = this.rg.userData.k; this.anim(0.3, k => { if (this.rg) this.rg.userData.k = k0 * (1 - k); }).then(() => { if (this.rg) this.rg.visible = false; }); }
         const sp = st.position.clone().add(new THREE.Vector3(0, 0.12, 0)); this.portal.position.copy(sp); this.portal.userData.open = 0.6; this.portal.userData.target = 0;
         st.visible = false; this.sparkles.burst(sp, 18, 0x7a00ff, 0.035, 0.8, 0.6); this.kiki.visible = true; if (this.aura) this.aura.visible = true;
         await this.anim(d, k => { this.kiki.scale.setScalar(this.scale * Math.max(0.0001, easeOutBack(k, 2.4))); this.kiki.position.copy(this.home).y += Math.sin(k * Math.PI) * 0.12; });
