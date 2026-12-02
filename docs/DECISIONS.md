@@ -781,3 +781,13 @@ bigger."
 - Size: Kikis in a catch are about a quarter bigger (0.42 m to 0.52 m for a Rare; Commons smaller, Legendaries bigger,
   as before), and the target you hit and the portal that swallows Kiki grow with them; Kikis seen in the AR world view
   too (0.6 m to 0.72 m).
+
+## 47. Looking less cheap next to Pokémon GO, one change at a time (owner)
+
+Owner: "I just watched my friend play the new Pokémon GO and it makes our game look a little cheap." Then: "you need
+to tell me what you're gonna do before you do it" and "go one by one and show me what it looks like first, then I'll
+approve". Each change below was shown to the owner as a before/after picture and approved before it went in. (A curved
+world with sky at the top of the map was tried first without asking; the owner didn't want it, and it was never
+pushed.)
+- Map Kiki markers (approved: "yea looks cool"): wild Kikis no longer sit on solid coloured rings. Each stands on a soft
+  shadow inside a faint glow of its rarity's colour (white for Commons) that gently breathes.

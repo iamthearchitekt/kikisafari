@@ -13,7 +13,20 @@ const NIGHT = { park: 0x2e5a63, woods: 0x22434f, grass: 0x34636b, water: 0x2e4c8
 const MAJOR = new Set(['motorway', 'trunk', 'primary', 'secondary']);
 // shapes every map thing of a kind uses (made once; marked shared so freeing a thing leaves them alone)
 const share = g => { g.userData.shared = true; return g; };
-const SHARED = { kikiRing: share(new THREE.RingGeometry(5, 6.6, 48)), hit: share(new THREE.SphereGeometry(8, 8, 6)), hitBig: share(new THREE.SphereGeometry(9, 8, 6)), hidden: new THREE.MeshBasicMaterial({ visible: false }) };
+const SHARED = { disc: share(new THREE.PlaneGeometry(1, 1)), hit: share(new THREE.SphereGeometry(8, 8, 6)), hitBig: share(new THREE.SphereGeometry(9, 8, 6)), hidden: new THREE.MeshBasicMaterial({ visible: false }) };
+// Wild Kikis stand on a soft shadow in a faint glow of their rarity's colour (owner: the solid rings under them made the
+// map look cheap next to Pokémon GO). Two soft round textures, made once.
+const softTex = (() => { const made = {}; return kind => {
+  if (made[kind]) return made[kind];
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  if (kind === 'shadow') { g.addColorStop(0, 'rgba(0,0,0,.6)'); g.addColorStop(0.45, 'rgba(0,0,0,.35)'); g.addColorStop(1, 'rgba(0,0,0,0)'); }
+  else { g.addColorStop(0, 'rgba(255,255,255,.28)'); g.addColorStop(0.5, 'rgba(255,255,255,.22)'); g.addColorStop(0.8, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); }
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (made[kind] = t);
+}; })();
+const softDisc = (kind, size, color, opacity, y) => {
+  const m = new THREE.Mesh(SHARED.disc, new THREE.MeshBasicMaterial({ map: softTex(kind), color, transparent: true, opacity, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.scale.setScalar(size); m.position.y = y; m.renderOrder = -3; return m;
+};
 
 class Layer {
   constructor() { this.pos = []; this.col = []; }
@@ -221,7 +234,7 @@ export class StreetMap {
       const r = makeRustle(); r.scale.setScalar(4); g.add(r); g.userData.rustle = r; g.userData.hidden = true;
     } else if (t.kind === 'kiki') {
       const k = makeKiki(t.variant.id, 10); k.rotation.y = Math.PI * 0.85; g.add(k); g.userData.motion = new KikiMotion(k, reducedMotion); g.userData.kiki = k;
-      const r = new THREE.Mesh(SHARED.kikiRing, new THREE.MeshBasicMaterial({ color: C.RARITY[t.variant.rarity].main, side: THREE.DoubleSide, depthWrite: false })); r.rotation.x = -Math.PI / 2; r.position.y = 0.3; r.renderOrder = -3; g.add(r);
+      g.userData.halo = softDisc('glow', 15, C.RARITY[t.variant.rarity].main, 0.85, 0.3); g.add(g.userData.halo); g.add(softDisc('shadow', 9, 0x000000, 0.6, 0.32));
       g.userData.base = k.scale.x; k.scale.setScalar(0.0001); g.userData.pop = 0; // pops up out of the leaves
     } else if (t.kind === 'stop') {
       const s = makeRuneStone(0.04); s.scale.setScalar(110); s.position.y = 9; g.add(s); g.userData.stone = s;
@@ -260,6 +273,7 @@ export class StreetMap {
       if (v && t.kind === 'kiki' && v.userData.sp !== t.variant.id) { this.things.remove(v); dropShapes(v); this.views.delete(t.id); v = null; } // (never show one Kiki and catch another)
       if (!v) { v = this.makeThing(t); v.userData.sp = t.variant && t.variant.id; this.views.set(t.id, v); this.things.add(v); v.position.copy(this.local(t.where)); }
       v.userData.thing = t; v.position.lerp(this.local(t.where), 1 - Math.exp(-dt * 4));
+      if (v.userData.halo) v.userData.halo.material.opacity = 0.7 + 0.2 * Math.sin(time * 2.2 + v.position.x); // (a gentle breathing glow)
       if (v.userData.motion) v.userData.motion.update(dt);
       if (v.userData.rustle) { // distant Kikis: a simpler tuft far off (over 150 m from you)
         const far = t.distance > 150; if (v.userData.far !== far) { v.userData.far = far; v.userData.rustle.userData.setFar(far); }
