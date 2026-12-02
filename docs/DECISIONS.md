@@ -886,3 +886,7 @@ owner's map pin (matched against the building outline in the map data). Test add
   with its own "Circle Supply Stop" 14 m away, and both can be used from 110 m (FIXED_REACH) rather than the usual 40 m,
   so they work from anywhere in a big building and through the drift of a phone's location indoors. Everything else
   keeps 40 m.
+- Moved (owner: "I just want it closer", "I can barely see it", then "that's perfect where you put the stone circle"):
+  just outside the building's west wall by the docks, 8 m out, with its supply stop 14 m south along the lane. Inside the
+  building, the 3D building had hidden it on the map. Each fixed circle can now say where its supply stop goes (stop:
+  metres east and north).
