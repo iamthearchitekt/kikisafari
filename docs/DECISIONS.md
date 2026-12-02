@@ -808,3 +808,32 @@ pushed.)
   reads as a rounded stone; its glow is smaller and softer (it still flares when thrown); it's drawn over the grass
   while in your hand. "Tap to throw" moved up above it. AR on is unchanged apart from the stone in your hand.
 - Rule from the owner: "don't take extra creative licensing ever, unless I tell you." Only what was asked is changed.
+
+## 48. Title screen, music, AR off, the AR-off meadow, Kiki pages, Wooder and Dottie (owner)
+
+Each shown to the owner as a picture first, then pushed together (owner: "let's push all these new updates").
+- Title logo, rebuilt (owner: "just make it better, the logo needs work anyway, keep the motif"; "the white is not
+  necessary, I think it makes it harder to read"; "remove the random leaves around the logo and make it all those bubble
+  letters"): vector art in web/logo-src (logo.html, rendered by render.cjs to assets/logo.webp). Puffy bubble letters
+  (Fredoka Bold, SIL Open Font Licence, in logo-src), golden KIKI and sky-blue SAFARI, a navy outline with a little depth
+  below and a soft shine on top, Kiki's spiral eyes as the dots of the i's. No mascot, sun or leaves.
+- Title screen: Kiki 25% bigger; more back light from the portal and a lilac rim on Kiki's edges (this Kiki only);
+  more, bigger dust motes that twinkle and wander as they float up; dense grass through the middle and foreground, bare
+  only under Kiki's feet.
+- Music: none had played anywhere since "Quieter music": the line connecting it to the speakers had ended up inside a
+  comment. Fixed. (Phones still stay silent until the first touch.)
+- AR off follows the phone (owner: "when I turn AR off the digital world is static, I can't move the camera, and the
+  Kiki isn't in the same spot as the AR place"): with AR off the view still turns and tilts with the phone, the meadow in
+  place of the camera picture (only a device without motion sensors gets the fixed view, drag to look); turning AR off
+  leaves Kiki exactly where it was. Turning AR back on still asks for a surface to stand on.
+- The AR-off meadow (owner: "add way more of that underbrush between the trees and behind the Kiki … in the style of
+  the title screen"; "add mushrooms to our world in the non-AR, from the title screen"): the title screen's ferns,
+  flowering bushes, wildflowers and glowing mushrooms in a ring from 3.4 m out to past the trees, thickest at the trunks
+  (the ground round you stays clear for throwing). The title's little plant builders now live in foliage.js; all the
+  ferns are one instanced mesh and the rest is merged.
+- Kiki pages: no cream stand under Kiki (owner: "I hate the weird little bases they are on"); an invisible floor
+  catches its shadow.
+- Wooder family water hair (owner: "needs some dialing in, correct any geometry that's not naturally displaying"): each
+  wave grows out of the head (a root carrying on into it, flaring a little) and stays a tube all the way round the curl
+  to a rounded foam tip (it thinned to an open, paper-thin sheet); Tide Kiki's side waves sit further in and lean out.
+- Disco Den Dottie: no lantern dangling from the antenna (owner: "I hate the little ball dangling").
