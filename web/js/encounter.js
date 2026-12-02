@@ -189,18 +189,21 @@ export class Encounter {
   replace() {
     if (this.state !== 'ready' && this.state !== 'out' && this.state !== 'seek') return;
     if (this.liveAR()) { this.seek(); return; }
+    const placed = this.state !== 'seek';
     if (this.state === 'seek') { this.state = 'ready'; this.reticle.visible = false; this.popIn(); }
-    this.surfaceN = 0; this.app.world.vlock.clearSurface();
+    this.settle(); this.surfaceN = 0; this.app.world.vlock.clearSurface();
     const o = this.app.world.orient, h = o.rawHeading(this.camera.quaternion) * Math.PI / 180, d = 1.6;
-    this.frame(d);
-    this.home = new THREE.Vector3(Math.sin(h) * d, -EYE, -Math.cos(h) * d); this.kiki.position.copy(this.home);
+    // Kiki stays where it is (owner: "Kiki isn't in the same spot as the AR place"); only if it hadn't appeared yet
+    // (still looking for a surface) is it put in front of you
+    if (!placed) this.home = new THREE.Vector3(Math.sin(h) * d, -EYE, -Math.cos(h) * d);
+    this.kiki.position.copy(this.home); this.frame(Math.max(1, Math.hypot(this.home.x, this.home.z)));
   }
-  /** AR off (no camera picture to line up with): crouch and look out at Kiki, d metres away, with the meadow's tree line
-   *  and sky behind it. With the camera on, the eye is where the phone really is. */
+  /** The eye: with AR off (the meadow), crouched, so the tree line and sky show behind Kiki; with the camera on, where
+   *  the phone really is. With no motion sensors, the view is turned to Kiki (d metres away) and tilted down to it. */
   frame(d) {
-    const o = this.app.world.orient;
-    if (!o.have || o.locked) { this.camera.position.y = LOW - EYE; o.pitch = -Math.atan2(LOW - 0.3, d) - 0.03; } // (Kiki just above the middle, clear of the stone)
-    else this.camera.position.y = 0;
+    const o = this.app.world.orient, low = !this.app.arOn;
+    this.camera.position.y = low ? LOW - EYE : 0;
+    if (!o.have || o.locked) { o.yaw = Math.atan2(-this.home.x, -this.home.z); o.pitch = low ? -Math.atan2(LOW - 0.3, d) - 0.03 : -Math.atan2(EYE - 0.25, d) - 0.06; } // (Kiki just above the middle, clear of the stone)
   }
   /** How hard the catch is, as the dot on the name card: green is easy, red is hard. */
   recolor() {

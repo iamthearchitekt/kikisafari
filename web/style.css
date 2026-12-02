@@ -28,7 +28,7 @@ button { font: inherit; color: inherit; }
 
 /* Title */
 #title { background: radial-gradient(circle at 50% 50%, #7a35e0 0%, #3a1680 30%, #1a0840 62%, #0c0420 100%); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(var(--sat) + 40px) 16px calc(var(--sab) + 24px); }
-#title .logo { position: relative; z-index: 2; width: min(94vw, 560px); filter: drop-shadow(0 6px 0 rgba(24, 35, 122, .25)); animation: bob 0.857s ease-in-out infinite alternate; }
+#title .logo { position: relative; z-index: 2; width: min(63vw, 380px); /* (the text-only logo: SAFARI as wide as it was) */ filter: drop-shadow(0 6px 0 rgba(24, 35, 122, .25)); animation: bob 0.857s ease-in-out infinite alternate; }
 @keyframes bob { to { transform: scale(1.012); } }
 @media (prefers-reduced-motion: reduce) { #title .logo { animation: none; } }
 .title-actions { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 18px; width: 100%; max-width: 480px; }

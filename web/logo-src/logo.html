@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<!-- The KIKI SAFARI logo, drawn as vector art (owner: "just make it better … keep the motif"; "the white is not
+     necessary, I think it makes it harder to read"; "remove the random leaves around the logo and make it all those
+     bubble letters"). Puffy bubble letters (Fredoka, OFL), a navy outline, Kiki's spiral eyes as the i-dots.
+     Rendered to assets/logo.webp by logo-src/render.cjs. -->
+<html><head><meta charset="utf-8">
+<style>
+  @font-face { font-family: 'Fredoka'; font-weight: 700; src: url(Fredoka-Bold.woff2); }
+  html, body { margin: 0; background: transparent; }
+  svg text { font-family: var(--font); font-weight: 700; }
+</style></head>
+<body>
+<svg id="logo" xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe24a"/><stop offset=".5" stop-color="#ffc414"/><stop offset="1" stop-color="#f08c00"/>
+    </linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8fdcff"/><stop offset=".5" stop-color="#43b8ff"/><stop offset="1" stop-color="#1a6fe0"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".5" stop-color="#fff" stop-opacity=".18"/><stop offset=".52" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"/></filter>
+    <filter id="soft2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter>
+    <linearGradient id="topOnly" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fff"/><stop offset=".75" stop-color="#000"/></linearGradient>
+    <filter id="drop" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#0b0f3a" flood-opacity=".45"/></filter>
+    <symbol id="spiral" viewBox="-40 -40 80 80" overflow="visible">
+      <circle r="30" fill="#fff1d2" stroke="#16206a" stroke-width="10" paint-order="stroke"/>
+      <path id="sp" fill="none" stroke="#5a2a10" stroke-width="7" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+  <g id="art" filter="url(#drop)"></g>
+</svg>
+<script>
+// Built in script so the depth layers, gloss and i-dots line up with the real letter shapes.
+const FONT = new URLSearchParams(location.search).get('font') || 'Fredoka';
+document.documentElement.style.setProperty('--font', `'${FONT}'`);
+const NS = 'http://www.w3.org/2000/svg', art = document.getElementById('art'), defs = document.querySelector('defs');
+const el = (tag, at, parent = art) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); parent.appendChild(e); return e; };
+// a spiral path for the i-dots (Kiki's eyes)
+{ let d = ''; for (let i = 0; i <= 120; i++) { const t = i / 120, a = t * Math.PI * 5.2, r = 2 + t * 21; d += (i ? 'L' : 'M') + (Math.cos(a) * r).toFixed(2) + ' ' + (Math.sin(a) * r).toFixed(2); } document.getElementById('sp').setAttribute('d', d); }
+const words = [
+  { text: 'KıKı', y: 300, size: 250, fill: 'url(#gold)', spacing: 6 },
+  { text: 'SAFARI', y: 520, size: 245, fill: 'url(#sky)', spacing: 4 },
+];
+new FontFace('LogoMeasure', `url(${FONT === 'Fredoka' ? 'Fredoka-Bold.woff2' : '../fonts/LilitaOne-Regular.woff2'})`, { weight: '700' }).load().then(f => { document.fonts.add(f); return document.fonts.ready; }).then(() => {
+  const NAVY = '#16206a', DEPTH = '#0d1446';
+  // each word drawn whole (the font's own spacing and kerning), centred
+  const word = (parent, w, attrs = {}, dy = 0) => { const t = el('text', { x: 600, y: w.y + dy, 'font-size': w.size, 'letter-spacing': w.spacing, 'text-anchor': 'middle', ...attrs }, parent); t.textContent = w.text; return t; };
+  for (const w of words) {
+    const g = el('g', {});
+    // depth: the letters extruded downwards in deep navy
+    for (let i = 14; i >= 1; i -= 1) word(g, w, { fill: DEPTH, stroke: DEPTH, 'stroke-width': 30, 'stroke-linejoin': 'round' }, i);
+    // the navy outline, then the colour
+    word(g, w, { fill: NAVY, stroke: NAVY, 'stroke-width': 30, 'stroke-linejoin': 'round' });
+    const face = word(g, w, { fill: w.fill });
+    // puffy, like the old logo's bubble letters: darker towards each letter's edges, a soft glossy top
+    const id = 'clip' + w.y, cp = el('clipPath', { id }, defs); word(cp, w);
+    const inside = el('g', { 'clip-path': `url(#${id})` }, g);
+    word(inside, w, { fill: 'none', stroke: w.rim, 'stroke-width': 26, 'stroke-linejoin': 'round', filter: 'url(#soft)', opacity: .7 });
+    const mid = 'm' + w.y, mk = el('mask', { id: mid, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: 1200, height: 760 }, defs);
+    const bb = face.getBBox(); el('rect', { x: bb.x, y: bb.y, width: bb.width, height: bb.height, fill: 'url(#topOnly)' }, mk);
+    word(inside, w, { fill: '#fff', filter: 'url(#soft2)', opacity: .38, mask: `url(#${mid})` }, -16);
+    w.face = face;
+  }
+  // Kiki's spiral eyes as the dots of the i's: centred over each dotless i's ink, just above its top. Measured on a
+  // canvas with the very same font loaded (so kerning and the glyph's own shape are exact)
+  { const w = words[0], c = document.createElement('canvas').getContext('2d');
+    c.font = `700 ${w.size}px 'LogoMeasure'`; c.letterSpacing = w.spacing + 'px';
+    const total = c.measureText(w.text).width, left = 600 - total / 2, ch = [...w.text];
+    ch.forEach((x, n) => { if (x !== '\u0131') return;
+      const m = c.measureText(x), start = left + c.measureText(ch.slice(0, n + 1).join('')).width - m.width;
+      const cx = start + (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2, cy = w.y - m.actualBoundingBoxAscent - 26;
+      el('use', { href: '#spiral', x: cx - 40, y: cy - 40, width: 80, height: 80 }); }); }
+  // trim the canvas to the drawing
+  const bb = art.getBBox(), pad = 30, svg = document.getElementById('logo');
+  svg.setAttribute('viewBox', `${bb.x - pad} ${bb.y - pad} ${bb.width + pad * 2} ${bb.height + pad * 2 + 20}`);
+  svg.setAttribute('width', Math.round(bb.width + pad * 2)); svg.setAttribute('height', Math.round(bb.height + pad * 2 + 20));
+  document.body.dataset.ready = '1';
+});
+</script>
+</body></html>

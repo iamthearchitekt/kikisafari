@@ -189,12 +189,14 @@ app.placeName = () => { const t = app.world.things.find(x => (x.kind === 'stop' 
 app.refreshHud = () => refreshHud(true);
 app.onStopSpun = null;
 
-/** AR on or off during a catch. Off: a fixed view with the sky and meadow, and the camera off. */
+/** AR on or off during a catch. Off: the camera picture is replaced by the sky and meadow, but the view still follows
+ *  the phone as you turn and tilt it (owner: "when I turn AR off the digital world is static, I can't move the camera");
+ *  only a device with no motion sensors gets a fixed view (drag to look). */
 app.setEncounterAR = async on => {
   settings.set('ar', on);
   if (on) { const s = await camOn(); if (!s) { toast("Couldn't start the camera, so AR stays off.", 3000); on = false; } }
-  app.arOn = on; const o = app.world.orient; o.locked = !on;
-  if (!on) { camOff(); o.yaw = 0; }
+  app.arOn = on; const o = app.world.orient; o.locked = false;
+  if (!on) camOff();
   layers();
 };
 

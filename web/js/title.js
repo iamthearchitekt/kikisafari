@@ -92,7 +92,9 @@ export function startTitle(host) {
     // a warm key from up front-left: Kiki (cel shaded) is lit and stays its own yellow in the portal's purple light
     const warm = new THREE.DirectionalLight(0xfff6e6, 2.6); warm.position.set(-2.6, 4.2, 6.5); scene.add(warm);
     // light from the portal behind: a purple rim on Kiki and the plants, and a magenta glow along the ground
-    const back = new THREE.DirectionalLight(0xc27bff, 1.7); back.position.set(0, 2.4, -7); scene.add(back);
+    // (owner: "add back lighting from the portal more on the title screen": stronger, plus a low one along the ground)
+    const back = new THREE.DirectionalLight(0xc27bff, 2.6); back.position.set(0, 2.4, -7); scene.add(back);
+    const backLow = new THREE.DirectionalLight(0xd98cff, 1.6); backLow.position.set(0, 0.2, -7); scene.add(backLow);
     const portal = makePortal(4.6); portal.position.set(0, 0.9, -2.6); portal.userData.target = 1; scene.add(portal);
     // a halo round the portal with light rays fanning out of it: painted once into one glowing image that slowly turns
     // (one layer to draw instead of ten, so it stays light on the phone)
@@ -120,12 +122,18 @@ export function startTitle(host) {
     const mistTex = radial([[0, '#b98cffff'], [0.6, '#b98cff33'], [1, '#b98cff00']]), mists = [];
     for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 1.2), new THREE.MeshBasicMaterial({ map: mistTex, transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.set(-5 + i * 2.6, -0.85 + (i % 2) * 0.15, -1.2 + (i % 3) * 1.1); m.userData.v = 0.12 + (i % 3) * 0.05; scene.add(m); mists.push(m); }
     // magic dust: soft motes rising slowly out of the portal light
-    const N = 110, dustPos = new Float32Array(N * 3), dustCol = new Float32Array(N * 3), dustV = [];
-    const reseed = (i, fresh) => { dustPos[i * 3] = (Math.random() - 0.5) * 7; dustPos[i * 3 + 1] = fresh ? -1 + Math.random() * 4.5 : -1.1; dustPos[i * 3 + 2] = -2.2 + Math.random() * 4.5; dustV[i] = 0.08 + Math.random() * 0.22; const c = C([0xd9a8ff, 0xff9ae6, 0xfff27a, 0x9fe8ff][i % 4]); dustCol[i * 3] = c.r; dustCol[i * 3 + 1] = c.g; dustCol[i * 3 + 2] = c.b; };
+    // (owner: "have fun little drifting dust motes": more of them, bigger, each twinkling and wandering as it floats up,
+    // in two sizes)
+    const N = 170, dustPos = new Float32Array(N * 3), dustCol = new Float32Array(N * 3), dustBase = new Float32Array(N * 3), dustV = [], dustPh = [];
+    const reseed = (i, fresh) => { dustPos[i * 3] = (Math.random() - 0.5) * 7; dustPos[i * 3 + 1] = fresh ? -1 + Math.random() * 4.5 : -1.1; dustPos[i * 3 + 2] = -2.2 + Math.random() * 4.5; dustV[i] = 0.08 + Math.random() * 0.22; dustPh[i] = Math.random() * 6.28; const c = C([0xd9a8ff, 0xff9ae6, 0xfff27a, 0x9fe8ff][i % 4]); dustBase[i * 3] = c.r; dustBase[i * 3 + 1] = c.g; dustBase[i * 3 + 2] = c.b; };
     for (let i = 0; i < N; i++) reseed(i, true);
+    const moteTex = radial([[0, '#ffffffff'], [0.4, '#ffffff66'], [1, '#ffffff00']], 32), BIG = 40; // (the first BIG motes are the bigger ones)
     const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3)); dustGeo.setAttribute('color', new THREE.BufferAttribute(dustCol, 3));
-    const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ map: radial([[0, '#ffffffff'], [0.4, '#ffffff66'], [1, '#ffffff00']], 32), size: 0.09, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
-    scene.add(dust);
+    dustGeo.setDrawRange(BIG, N - BIG);
+    const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ map: moteTex, size: 0.14, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const bigGeo = new THREE.BufferGeometry(); bigGeo.setAttribute('position', dustGeo.attributes.position); bigGeo.setAttribute('color', dustGeo.attributes.color); bigGeo.setDrawRange(0, BIG);
+    const bigDust = new THREE.Points(bigGeo, new THREE.PointsMaterial({ map: moteTex, size: 0.3, vertexColors: true, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending }));
+    scene.add(dust, bigDust);
     const sparkles = new Sparkles(scene);
     // the frame: trees, canopy and underbrush, placed to fit whatever shape the screen is
     const frame = new THREE.Group(); scene.add(frame);
@@ -147,13 +155,13 @@ export function startTitle(host) {
           if (i % 3 === 0) { const f = flower(0.38 + (i % 2) * 0.1, ['#ff8fc8', '#fff27a', '#9fd8ff', '#ffffff'][i % 4]); f.position.set(x + 0.25, y, z + 0.15); f.rotation.y = i * 0.8; frame.add(f); }
           if (i % 4 === 1) { const m = mushrooms(0.32 + (i % 2) * 0.08, caps[i % 4]); m.position.set(x - 0.2, y, z - 0.1); m.rotation.y = i; frame.add(m); }
         }); }
-      // a carpet of grass over the whole clearing, thicker and taller towards the edges, with a clear spot for Kiki
+      // a dense carpet of grass over the whole clearing (owner: "add some grass to the mid and foreground … like dense
+      // grass"), thicker and taller towards the edges and towards you, leaving only the spot under Kiki's feet bare
       { const clumps = [], y = -1.07;
-        for (let z = -1.7; z <= 4.2; z += 0.32) { const { hw } = at(z); for (let x = -hw * 1.1; x <= hw * 1.1; x += 0.34) {
-          const jx = x + (Math.random() - 0.5) * 0.25, jz = z + (Math.random() - 0.5) * 0.2, edge = Math.min(1, Math.abs(jx) / Math.max(0.5, hw));
-          if (Math.abs(jx) < 0.75 && jz > -0.9 && jz < 1.6) continue; // Kiki's spot and the path in front of it
-          if (Math.random() < 0.25) continue;
-          clumps.push({ x: jx, y, z: jz, r: 0.14, n: 5 + Math.round(edge * 4), h: 0.16 + edge * 0.22 + (jz > 2.5 ? 0.06 : 0) });
+        for (let z = -1.7; z <= 5.0; z += 0.2) { const { hw } = at(z); for (let x = -hw * 1.1; x <= hw * 1.1; x += 0.21) {
+          const jx = x + (Math.random() - 0.5) * 0.16, jz = z + (Math.random() - 0.5) * 0.14, edge = Math.min(1, Math.abs(jx) / Math.max(0.5, hw)), near = Math.max(0, Math.min(1, (jz - 1) / 3.5));
+          if (Math.hypot(jx / 0.55, (jz + 0.2) / 0.45) < 1) continue; // (under Kiki's feet)
+          clumps.push({ x: jx, y, z: jz, r: 0.12, n: 7 + Math.round(edge * 4 + near * 4), h: 0.17 + edge * 0.2 + near * 0.22 });
         } }
         frame.add(lawn(clumps)); }
       // more flowers and glowing mushrooms down both sides, nearer to you
@@ -172,7 +180,13 @@ export function startTitle(host) {
     };
     // Kiki pops out of the portal and lands in the clearing, then waves and dances.
     // (the hero shot keeps its size: Commons are drawn smaller than rarer Kikis elsewhere, not here)
-    const k = makeKiki('meadow', 1.35 / kikiSize('meadow')), m = new KikiMotion(k, reducedMotion), base = k.scale.x, home = new THREE.Vector3(0, -1.06, -0.2);
+    const k = makeKiki('meadow', 1.69 / kikiSize('meadow')) /* (owner: "make the title screen Kiki a little bigger … by like 25%"; was 1.35) */, m = new KikiMotion(k, reducedMotion), base = k.scale.x, home = new THREE.Vector3(0, -1.06, -0.2);
+    // the portal behind lights Kiki's edges purple (owner: "add back lighting from the portal more"): this Kiki's own
+    // copies of its materials get a purple rim, strongest along the top and sides (the other screens' Kikis are untouched)
+    k.traverse(o => { if (!o.isMesh || !o.material || !o.material.isMeshToonMaterial) return; const src = o.material, m = src.clone(), prev = src.onBeforeCompile, key = src.customProgramCacheKey.bind(src);
+      m.onBeforeCompile = (sh, r) => { prev.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += vec3(.72, .38, 1.) * pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 5.) * 1.0;`); };
+      m.customProgramCacheKey = () => key() + '|portalRim'; o.material = m; });
     // The fly-out plays once (owner: "the opening sequence restarts and plays again every time I open the app. It
     // should play through once"): after that, the title opens with Kiki already in the clearing.
     let seen = false; try { seen = localStorage.getItem('kiki-intro-seen') === '1'; } catch (e) {}
@@ -182,10 +196,18 @@ export function startTitle(host) {
       if (cam.aspect !== aspect) fit();
       portal.userData.update(dt, t, cam); glow.intensity = 11 + Math.sin(t * 2) * 3;
       const calm = reducedMotion() ? 0.25 : 1;
-      halo.rotation.z += dt * 0.05 * calm; halo.material.opacity = 0.6 + Math.sin(t * 1.3) * 0.12; back.intensity = 1.6 + Math.sin(t * 1.1) * 0.3;
+      halo.rotation.z += dt * 0.05 * calm; halo.material.opacity = 0.6 + Math.sin(t * 1.3) * 0.12; back.intensity = 2.6 + Math.sin(t * 1.1) * 0.4; backLow.intensity = 1.6 + Math.sin(t * 1.4 + 1) * 0.3;
       for (const m of mists) { m.position.x += m.userData.v * dt * calm; if (m.position.x > 6) m.position.x = -6; }
-      for (let i = 0; i < N; i++) { dustPos[i * 3 + 1] += dustV[i] * dt * calm; dustPos[i * 3] += Math.sin(t * 0.7 + i) * 0.05 * dt; if (dustPos[i * 3 + 1] > 3.6) reseed(i, false); }
-      dustGeo.attributes.position.needsUpdate = true;
+      for (let i = 0; i < N; i++) {
+        const ph = dustPh[i];
+        dustPos[i * 3 + 1] += dustV[i] * dt * calm;
+        dustPos[i * 3] += (Math.sin(t * 0.9 + ph) * 0.22 + Math.sin(t * 2.3 + ph * 2) * 0.06) * dt * calm; // (wandering)
+        dustPos[i * 3 + 2] += Math.cos(t * 0.6 + ph) * 0.12 * dt * calm;
+        if (dustPos[i * 3 + 1] > 3.6) reseed(i, false);
+        const tw = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(t * (1.6 + (i % 5) * 0.4) + ph), 2); // (twinkling)
+        dustCol[i * 3] = dustBase[i * 3] * tw; dustCol[i * 3 + 1] = dustBase[i * 3 + 1] * tw; dustCol[i * 3 + 2] = dustBase[i * 3 + 2] * tw;
+      }
+      dustGeo.attributes.position.needsUpdate = true; dustGeo.attributes.color.needsUpdate = true;
       const age = t - born;
       if (age >= 0) {
         k.visible = true;
