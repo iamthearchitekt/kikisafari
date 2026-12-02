@@ -7,6 +7,7 @@ import { roadHalf, insideShape } from './osm.js';
 import { makeKiki, KikiMotion, makeRuneStone, makeCircle, makeExplorer, makeRustle, lookOf, dropShapes } from './art.js';
 import { STOP_COOLDOWN } from './rules.js';
 import { reducedMotion, view } from './services.js';
+import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 
 const DAY = { park: 0x8fd45e, woods: 0x4fa046, grass: 0xa6dc74, water: 0x45d6e6, casing: 0xb9bedd, road: 0xffffff, main: 0xffe58a, path: 0xf3dfa8, rail: 0x6b6f8c, roof: 0xf4ecff, wall: 0xcfc4ea, land: 0xe9f3d6 };
 const NIGHT = { park: 0x2e5a63, woods: 0x22434f, grass: 0x34636b, water: 0x2e4c8c, casing: 0x1c2350, road: 0x5a5f9a, main: 0x8b6fd8, path: 0x4a4f7a, rail: 0x14183a, roof: 0x6b5fa8, wall: 0x463d7a, land: 0x22304f };
@@ -23,6 +24,20 @@ const softTex = (() => { const made = {}; return kind => {
   else { g.addColorStop(0, 'rgba(255,255,255,.28)'); g.addColorStop(0.5, 'rgba(255,255,255,.22)'); g.addColorStop(0.8, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); }
   x.fillStyle = g; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (made[kind] = t);
 }; })();
+// Ground texture (owner-approved preview #2): a soft, large mottling and a fine speckle across grass, parks, woods and
+// water, worked out in world space, so they read as surfaces rather than flat paint. Streets stay clean.
+const GRAIN_FS = `float gH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float gN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(gH(i), gH(i+vec2(1,0)), f.x), mix(gH(i+vec2(0,1)), gH(i+vec2(1,1)), f.x), f.y); }`;
+function grained(m, k) {
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = 'varying vec2 vGrain;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvGrain = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    sh.fragmentShader = 'varying vec2 vGrain;\n' + GRAIN_FS + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float gBig = gN(vGrain / 55.) * .6 + gN(vGrain / 17.) * .4, gFine = gN(vGrain * 1.3);
+      diffuseColor.rgb *= ${(1 - k * 0.5).toFixed(3)} + ${k.toFixed(3)} * gBig + ${(k * 0.25).toFixed(3)} * (gFine - .5);`);
+  };
+  m.customProgramCacheKey = () => 'grain' + k;
+  return m;
+}
 const softDisc = (kind, size, color, opacity, y) => {
   const m = new THREE.Mesh(SHARED.disc, new THREE.MeshBasicMaterial({ map: softTex(kind), color, transparent: true, opacity, depthWrite: false }));
   m.rotation.x = -Math.PI / 2; m.scale.setScalar(size); m.position.y = y; m.renderOrder = -3; return m;
@@ -129,7 +144,18 @@ function shadowMaterial() {
 }
 
 // ---------- trees in parks and woods (premium part 2): stylised, board-game trees, all instanced ----------
-const TREE_GEO = { trunk: new THREE.CylinderGeometry(0.35, 0.55, 1, 7), round: new THREE.IcosahedronGeometry(1, 1), cone: new THREE.ConeGeometry(1, 1, 8) };
+// (owner-approved preview #2: full, soft canopies of a few overlapping lobes, darker underneath and sunlit on top, and
+// tiered firs, smooth shaded, each with a soft shadow on the ground)
+const TREE_GEO = (() => {
+  const shade = (g, lo, hi, y0, y1) => { const p = g.attributes.position, c = []; for (let i = 0; i < p.count; i++) { const t = Math.min(1, Math.max(0, (p.getY(i) - y0) / (y1 - y0))), k = lo + (hi - lo) * t * t * (3 - 2 * t); c.push(k, k, k); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g; };
+  const lobe = (x, y, z, r) => { const g = new THREE.IcosahedronGeometry(r, 2); g.translate(x, y, z); return g; };
+  const round = mergeGeometries([lobe(0, 0, 0, 1), lobe(0.62, -0.18, 0.25, 0.72), lobe(-0.58, -0.12, -0.2, 0.74), lobe(0.05, 0.42, -0.35, 0.66), lobe(-0.2, -0.2, 0.62, 0.62)]);
+  shade(round, 0.62, 1.12, -0.9, 1.1);
+  const cone = mergeGeometries([[0, 1.0, 1.25], [0.55, 0.78, 1.0], [1.0, 0.52, 0.8]].map(([y, r, h]) => { const g = new THREE.ConeGeometry(r, h, 14, 1); g.translate(0, y + h / 2, 0); return g; }));
+  shade(cone, 0.6, 1.15, 0, 1.9);
+  const trunk = new THREE.CylinderGeometry(0.3, 0.5, 1, 9); shade(trunk, 0.72, 1, -0.5, 0.5);
+  return { trunk, round, cone };
+})();
 function parkTrees(area, o, pal, avoid, night) {
   const spots = [];
   for (const f of area.features) {
@@ -144,21 +170,25 @@ function parkTrees(area, o, pal, avoid, night) {
     }
   }
   if (!spots.length) return null;
-  const g = new THREE.Group(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
+  const g = new THREE.Group(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
   const leafA = new THREE.Color(night ? 0x1f4a4a : 0x2f8a3a), leafB = new THREE.Color(night ? 0x3a6a62 : 0x8fd65a);
-  const trunks = new THREE.InstancedMesh(TREE_GEO.trunk, new THREE.MeshLambertMaterial({ color: night ? 0x3a2a3a : 0x6a4428 }), spots.length);
+  const trunks = new THREE.InstancedMesh(TREE_GEO.trunk, new THREE.MeshLambertMaterial({ vertexColors: true, color: night ? 0x3a2a3a : 0x7a5032 }), spots.length);
   const rounds = spots.filter(s => !s.cone), cones = spots.filter(s => s.cone);
-  const blob = rounds.length ? new THREE.InstancedMesh(TREE_GEO.round, new THREE.MeshLambertMaterial({ flatShading: true }), rounds.length * 2) : null;
-  const pine = cones.length ? new THREE.InstancedMesh(TREE_GEO.cone, new THREE.MeshLambertMaterial({ flatShading: true }), cones.length * 2) : null;
+  const blob = rounds.length ? new THREE.InstancedMesh(TREE_GEO.round, new THREE.MeshLambertMaterial({ vertexColors: true }), rounds.length) : null;
+  const pine = cones.length ? new THREE.InstancedMesh(TREE_GEO.cone, new THREE.MeshLambertMaterial({ vertexColors: true }), cones.length) : null;
+  const shadows = new THREE.InstancedMesh(SHARED.disc, new THREE.MeshBasicMaterial({ map: softTex('shadow'), color: night ? 0x000000 : 0x123018, transparent: true, opacity: night ? 0.5 : 0.4, depthWrite: false }), spots.length);
+  shadows.renderOrder = -4;
+  const flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
   let bi = 0, ci = 0;
   spots.forEach((s, i) => {
     const x = s.e + o.e, z = -(s.n + o.n), k = s.s;
     m.compose(v.set(x, 1.6 * k, z), q.identity(), sc.set(k, 3.2 * k, k)); trunks.setMatrixAt(i, m);
+    m.compose(v.set(x + 1.2 * k, 0.07, z + 0.8 * k), flat, sc.set(11 * k, 11 * k, 1)); shadows.setMatrixAt(i, m);
     col.copy(leafA).lerp(leafB, 0.3 + s.tone * 0.6);
-    if (s.cone) for (let j = 0; j < 2; j++) { m.compose(v.set(x, (4.4 + j * 2.6) * k, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.tone * 6 + j), sc.set((3.4 - j * 1.1) * k, (5 - j) * k, (3.4 - j * 1.1) * k)); pine.setMatrixAt(ci, m); pine.setColorAt(ci++, col.clone().multiplyScalar(0.85 + j * 0.15)); }
-    else for (let j = 0; j < 2; j++) { m.compose(v.set(x + (j ? 1.2 : -0.6) * k, (5.4 + j * 1.6) * k, z + (j ? -0.6 : 0.4) * k), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.tone * 6 + j), sc.setScalar((3.4 - j * 0.9) * k)); blob.setMatrixAt(bi, m); blob.setColorAt(bi++, col.clone().multiplyScalar(0.9 + j * 0.15)); }
+    if (s.cone) { m.compose(v.set(x, 2.6 * k, z), q.setFromAxisAngle(up, s.tone * 6), sc.set(3.6 * k, 4.4 * k, 3.6 * k)); pine.setMatrixAt(ci, m); pine.setColorAt(ci++, col.clone().multiplyScalar(0.9)); }
+    else { m.compose(v.set(x, 6.4 * k, z), q.setFromAxisAngle(up, s.tone * 6), sc.setScalar(3.6 * k)); blob.setMatrixAt(bi, m); blob.setColorAt(bi++, col); }
   });
-  for (const x of [trunks, blob, pine]) if (x) { x.instanceMatrix.needsUpdate = true; if (x.instanceColor) x.instanceColor.needsUpdate = true; g.add(x); }
+  for (const x of [shadows, trunks, blob, pine]) if (x) { x.instanceMatrix.needsUpdate = true; if (x.instanceColor) x.instanceColor.needsUpdate = true; g.add(x); }
   return g;
 }
 
@@ -168,7 +198,8 @@ export class StreetMap {
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0xb0a8d8, 1.8)); const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(-200, 400, 150); this.scene.add(sun);
     this.layers = new THREE.Group(); this.scene.add(this.layers); this.things = new THREE.Group(); this.scene.add(this.things);
     this.origin = null; this.built = new Set(); this.waiting = []; this.views = new Map(); this.dist = 230; this.yaw = null; this.night = false; this.player = this.makePlayer(); this.scene.add(this.player); this.walkSpeed = 0; this.facing = 0;
-    this.mats = [0, 1, 2, 3, 4].map(i => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, depthWrite: false, side: THREE.DoubleSide }); return m; });
+    // (grass, parks and woods get a soft texture, water a lighter one; streets, paths and rails stay clean)
+    this.mats = [0, 1, 2, 3, 4].map(i => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, depthWrite: false, side: THREE.DoubleSide }); return i < 2 ? grained(m, i ? 0.08 : 0.16) : m; });
     this.buildMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     this.shadowMat = shadowMaterial();
   }
@@ -180,6 +211,9 @@ export class StreetMap {
     this.origin = { ...me }; this.night = C.isNight(me, new Date()) || this.app.debugNight();
     this.scene.background = new THREE.Color(this.pal().land);
     this.scene.fog = new THREE.Fog(this.pal().land, 400, 900); // the map fades softly into the distance
+    // the open land between streets and parks, lightly textured too (a wide disc that travels with you)
+    this.ground = new THREE.Mesh(new THREE.CircleGeometry(1, 64), grained(new THREE.MeshBasicMaterial({ color: this.pal().land, depthWrite: false }), 0.07));
+    this.ground.rotation.x = -Math.PI / 2; this.ground.scale.setScalar(3000); this.ground.renderOrder = -20; this.scene.add(this.ground);
     this.shadowMat.opacity = this.night ? 0.3 : 0.16; this.shadowMat.color.set(this.night ? 0x05030f : 0x1a1048);
     this.makeSky();
     // Areas that loaded before the map was first opened.
@@ -258,6 +292,7 @@ export class StreetMap {
     const want = this.walkSpeed > 0.4 && step.lengthSq() > 1e-6 ? Math.atan2(step.x, step.z) : Math.PI - heading * Math.PI / 180;
     let d = want - this.facing; d = Math.atan2(Math.sin(d), Math.cos(d)); this.facing += d * Math.min(1, dt * 6);
     this.avatar.rotation.y = this.facing; this.avatar.userData.update(dt, this.walkSpeed > 0.25 ? this.walkSpeed : 0);
+    if (this.ground) this.ground.position.set(this.player.position.x, 0, this.player.position.z);
     this.updateBuddy(dt); this.updateWeather(dt); this.updateSky(dt, time);
     if (this.scene.fog) { this.scene.fog.near = this.dist * 1.7; this.scene.fog.far = this.dist * 3.6; }
     const h = this.yaw * Math.PI / 180, tilt = 54 * Math.PI / 180, f = new THREE.Vector3(Math.sin(h), 0, -Math.cos(h));

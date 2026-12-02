@@ -791,3 +791,7 @@ world with sky at the top of the map was tried first without asking; the owner d
 pushed.)
 - Map Kiki markers (approved: "yea looks cool"): wild Kikis no longer sit on solid coloured rings. Each stands on a soft
   shadow inside a faint glow of its rarity's colour (white for Commons) that gently breathes.
+- Map trees and ground (approved: "push it"): round trees are full, soft canopies of a few overlapping lobes, darker
+  underneath and sunlit on top (not faceted low-poly balls); firs are smooth tiered cones; every tree has a soft shadow
+  on the ground. Grass, parks and woods have a subtle mottled texture (world space, a large soft mottling and a fine
+  speckle), water a lighter one and the open land a very light one; streets and paths stay clean. The map stays flat.
