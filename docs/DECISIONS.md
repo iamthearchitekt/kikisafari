@@ -795,3 +795,5 @@ pushed.)
   underneath and sunlit on top (not faceted low-poly balls); firs are smooth tiered cones; every tree has a soft shadow
   on the ground. Grass, parks and woods have a subtle mottled texture (world space, a large soft mottling and a fine
   speckle), water a lighter one and the open land a very light one; streets and paths stay clean. The map stays flat.
+- Map range circle (approved: "do it"): the hard, solid white band round you is a thinner line that fades out softly
+  at both edges; the reach is the same 40 m.

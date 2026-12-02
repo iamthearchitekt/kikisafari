@@ -251,8 +251,12 @@ export class StreetMap {
 
   makePlayer() {
     const g = new THREE.Group();
-    const ring = (r0, r1, color, y, op = 1) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 96), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: op < 1, opacity: op, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = -2; g.add(m); return m; };
-    ring(C.ACTION - 0.9, C.ACTION, 0xffffff, 0.4, 0.9);
+    // your reach (owner-approved preview #3): a thin line with feathered edges, not a hard white band
+    const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d'), gr = x.createRadialGradient(512, 512, 0, 512, 512, 512);
+    gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.938, 'rgba(255,255,255,0)'); gr.addColorStop(0.952, 'rgba(255,255,255,.95)'); gr.addColorStop(0.958, 'rgba(255,255,255,.95)'); gr.addColorStop(0.972, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, 1024, 1024); const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const reach = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.85, depthWrite: false }));
+    reach.rotation.x = -Math.PI / 2; reach.position.y = 0.4; reach.scale.setScalar(C.ACTION * 2 / 0.955); reach.renderOrder = -2; g.add(reach);
     this.setExplorer(g);
     return g;
   }
