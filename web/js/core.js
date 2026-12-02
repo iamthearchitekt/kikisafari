@@ -256,7 +256,9 @@ export const WORLD_SEED = 'KIKISAFARI-1';
  *  and the drift of a phone's location indoors) than the usual ACTION. */
 export const FIXED_REACH = 110;
 export const FIXED_CIRCLES = [
-  { id: 'circle:fixed:oregon-ave', name: 'Oregon Avenue Rune Circle', where: { lat: 39.228306, lon: -76.661641 } },
+  // (just outside the building's west wall, by the docks: inside it, the building hid it on the map; owner: "I just
+  // want it closer", "I can barely see it". stop: where its supply stop is, metres east and north of it)
+  { id: 'circle:fixed:oregon-ave', name: 'Oregon Avenue Rune Circle', where: { lat: 39.228306, lon: -76.662106 }, stop: [-3, -14] },
 ];
 export function nearby(me, now, { home = null, progress = null, caught = new Set(), data = null, range = NEARBY, boost = null, featured = null, memo = null } = {}) {
   const mods = { boost, featured };
@@ -300,7 +302,7 @@ export function nearby(me, now, { home = null, progress = null, caught = new Set
   }
   for (const c of FIXED_CIRCLES) if (distance(me, c.where) <= CIRCLE_RANGE + range) {
     addCircle(list, c.id, c.name, c.where, now, date, progress, caught, data, mods); list.find(t => t.id === c.id).reach = FIXED_REACH; // (addCircle also adds its wanderer Kiki)
-    list.push({ kind: 'stop', id: 's:' + c.id, name: 'Circle Supply Stop', where: fromLocal(c.where, 12, -8), reach: FIXED_REACH });
+    list.push({ kind: 'stop', id: 's:' + c.id, name: 'Circle Supply Stop', where: fromLocal(c.where, ...(c.stop || [12, -8])), reach: FIXED_REACH });
   }
   if (home) {
     addCircle(list, 'circle:home', 'Home Rune Circle', home, now, date, progress, caught, data, mods);
