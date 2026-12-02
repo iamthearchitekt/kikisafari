@@ -865,3 +865,12 @@ clip, then "push it all".
   navy slabs; slightly rounder cards; a gentler press on buttons. Same layout and colours.
 - Fix: a comment in the supply stop shader had swallowed the rest of its line, so it didn't compile and the spin's light
   show never appeared (the same kind of slip as the music's). Recent changes were checked for any more of these.
+
+## 50. Battles look like the catches (owner)
+
+Owner: "let's focus on the last bullet point only" (battles and raids getting the catch scene's underbrush, mushrooms
+and elemental auras); shown as a picture, then "yes".
+- The battle and raid arena uses the AR-off meadow's underbrush (ferns, flowering bushes, wildflowers, glowing
+  mushrooms), kept clear of both Kikis and of the view between the camera and them.
+- Both battling Kikis, and a raid boss, wear their element's aura (aura.js), as in catches; a Kiki sent in after one
+  faints gets its own.
