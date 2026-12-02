@@ -874,3 +874,11 @@ and elemental auras); shown as a picture, then "yes".
   mushrooms), kept clear of both Kikis and of the view between the camera and them.
 - Both battling Kikis, and a raid boss, wear their element's aura (aura.js), as in catches; a Kiki sent in after one
   faints gets its own.
+
+## 51. Fixed Rune Circles (owner)
+
+Owner asked for a Rune Circle at a set place for a group to test together. Circles have come from the map data
+(landmarks) and the phone-only home circle; now there's also FIXED_CIRCLES in core.js: circles placed by hand that
+every player within range sees, with keepers, battles and raids like any other (the server takes any circle id). A
+map-data circle within 60 m of a fixed one gives way to it. The first: "Oregon Avenue Rune Circle", placed on the
+owner's map pin (matched against the building outline in the map data). Test added.
