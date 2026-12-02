@@ -173,7 +173,7 @@ function applyMode() {
 app.interact = t => {
   if (app.loc.locked) return toast(C.MOVING_FAST);
   const d = C.distance(app.loc.fix, t.where);
-  if (d > C.ACTION) { hx.light(); return toast(`${t.kind === 'stop' ? 'That supply stop' : t.kind === 'circle' ? t.name : 'That Kiki'} is ${fmtDist(d)} away. Get inside the white circle.`); }
+  if (d > (t.reach || C.ACTION)) { hx.light(); return toast(`${t.kind === 'stop' ? 'That supply stop' : t.kind === 'circle' ? t.name : 'That Kiki'} is ${fmtDist(d)} away. Get inside the white circle.`); }
   if (t.kind === 'kiki') startEncounter(t);
   else if (t.kind === 'stop') { sfx('button', 0.35); hx.light(); stopPanel(app, t); }
   else circlePanel(app, t);

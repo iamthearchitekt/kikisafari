@@ -77,6 +77,9 @@ test('fixed Rune Circles show up for everyone nearby, and not far away', () => {
     const near = C.nearby(C.fromLocal(f.where, 120, -80), now), far = C.nearby(C.fromLocal(f.where, 2000, 0), now);
     assert(near.some(t => t.kind === 'circle' && t.id === f.id), 'fixed circle nearby');
     assert(!far.some(t => t.id === f.id), 'not 2 km away');
+    const c = near.find(t => t.id === f.id), st = near.find(t => t.id === 's:' + f.id);
+    assert(c.reach === C.FIXED_REACH && st && st.kind === 'stop' && st.reach === C.FIXED_REACH, 'its own supply stop, both with the wider reach');
+    assert(C.distance(st.where, f.where) < 20, 'the stop is right beside it');
   }
 });
 test('live world: deterministic, sorted, home circle with wanderer and stop', () => {

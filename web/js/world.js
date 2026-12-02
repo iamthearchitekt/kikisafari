@@ -404,7 +404,7 @@ export class WorldView {
       used.add(id);
       let lab = this.labels.get(id);
       if (!lab) { lab = document.createElement('div'); lab.className = 'label sticker'; el.appendChild(lab); this.labels.set(id, lab); }
-      const near = t.distance <= C.ACTION && t.kind !== 'circle';
+      const near = t.distance <= (t.reach || C.ACTION) && t.kind !== 'circle';
       const name = t.kind === 'stop' ? 'Supply Stop' : t.name;
       lab.textContent = near ? `${name} · tap!` : `${name} · ${fmtDist(t.distance)}`;
       lab.classList.toggle('tap', near);
@@ -450,7 +450,7 @@ export function renderNearby(el, things, heading) {
   const sig = list.map(t => t.id + Math.round(t.distance / 5) + Math.round((t.bearing - heading) / 10)).join('|');
   if (el.dataset.sig === sig) return; el.dataset.sig = sig;
   el.innerHTML = list.map(t => {
-    const col = t.kind === 'kiki' ? C.RARITY[t.variant.rarity].main : '#7a00ff', near = t.distance <= C.ACTION;
+    const col = t.kind === 'kiki' ? C.RARITY[t.variant.rarity].main : '#7a00ff', near = t.distance <= (t.reach || C.ACTION);
     const name = t.kind === 'circle' ? 'Rune Circle' : t.name.replace(' Kiki', '');
     return `<div class="chip sticker${near ? ' near' : ''}"><span class="dot" style="background:${col}"></span><span class="nm">${name}</span><span class="ds">${near ? 'Tap it!' : fmtDist(t.distance)}</span>` +
       `<svg class="ar" viewBox="0 0 24 24" style="transform:rotate(${t.bearing - heading}deg)"><path d="M12 2 21 21 12 16 3 21z" fill="#ff5d8f" stroke="#18237a" stroke-width="2" stroke-linejoin="round"/></svg></div>`;

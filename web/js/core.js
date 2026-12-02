@@ -251,7 +251,10 @@ export const KIKI_CELL = 55, SPAWN_CHANCE = 0.6, VISIT_EVERY = 300, STOP_CELL = 
 export const WORLD_SEED = 'KIKISAFARI-1';
 
 /** Everything near the player: Kikis, supply stops and Rune Circles (real landmarks when map data is loaded). */
-/** Rune Circles placed by hand, for everyone (added at the owner's request; landmark circles come from the map data). */
+/** Rune Circles placed by hand, for everyone (added at the owner's request; landmark circles come from the map data). Each
+ *  comes with its own supply stop beside it, and both can be used from further away (reach, metres: a whole building,
+ *  and the drift of a phone's location indoors) than the usual ACTION. */
+export const FIXED_REACH = 110;
 export const FIXED_CIRCLES = [
   { id: 'circle:fixed:oregon-ave', name: 'Oregon Avenue Rune Circle', where: { lat: 39.228306, lon: -76.661641 } },
 ];
@@ -295,7 +298,10 @@ export function nearby(me, now, { home = null, progress = null, caught = new Set
       list.push({ kind: 'stop', id: `s:${c.x}:${c.y}`, name: 'Supply Stop', where: c.at(STOP_CELL * (0.15 + 0.7 * r.next()), STOP_CELL * (0.15 + 0.7 * r.next())) });
     }
   }
-  for (const c of FIXED_CIRCLES) if (distance(me, c.where) <= CIRCLE_RANGE + range) addCircle(list, c.id, c.name, c.where, now, date, progress, caught, data, mods);
+  for (const c of FIXED_CIRCLES) if (distance(me, c.where) <= CIRCLE_RANGE + range) {
+    addCircle(list, c.id, c.name, c.where, now, date, progress, caught, data, mods); list.find(t => t.id === c.id).reach = FIXED_REACH; // (addCircle also adds its wanderer Kiki)
+    list.push({ kind: 'stop', id: 's:' + c.id, name: 'Circle Supply Stop', where: fromLocal(c.where, 12, -8), reach: FIXED_REACH });
+  }
   if (home) {
     addCircle(list, 'circle:home', 'Home Rune Circle', home, now, date, progress, caught, data, mods);
     list.push({ kind: 'stop', id: 's:home', name: 'Circle Supply Stop', where: fromLocal(home, 9, -6) });
