@@ -890,3 +890,18 @@ owner's map pin (matched against the building outline in the map data). Test add
   just outside the building's west wall by the docks, 8 m out, with its supply stop 14 m south along the lane. Inside the
   building, the 3D building had hidden it on the map. Each fixed circle can now say where its supply stop goes (stop:
   metres east and north).
+
+## 52. The Rune Stone glows after the portal; Kikis are really defeated in battles (owner)
+
+Owner: "when I catch Kikis, after the portal animation the rune stone on the ground needs to glow and do a cool shader
+animation. I also need a better animation for when the enemy Kiki is defeated, it's kind of doofy right now." Plan
+agreed ("sounds great"), shown as pictures, then "push it".
+- Rune Stone (art.js makeRuneGlow, encounter.js): when it lands, its carved spiral lights up (a lasting glow, hold) and a
+  ring of runes opens on the ground under it, spiral arms of ultraviolet light winding in and a bright heart beneath it;
+  each wobble's knock sends a ripple of light racing out across the ground and makes it brighter; a catch flares it and
+  the stone bursts in a shower of light; a breakout puts the light out. Back in your hand, the stone's softer glow again.
+- Defeat (battle.js): the beaten Kiki flinches back from the last hit, flashes white (vortexify's glow), spins up off the
+  ground shrinking away, and bursts into sparkles, a flash of light and its element's colour, with a sound, a buzz and a
+  shake; your own Kiki fainting is gentler (it sinks and fades in a white shimmer). The next Kiki and the result wait
+  until it has finished, however fast or slow the phone draws (they used to go on a timer, and on a slow phone the
+  result covered it).
