@@ -4,6 +4,8 @@
 // where the light hits; ferns with real fronds (leaflets in pairs along a curving stem); leafy bushes.
 import * as THREE from '../vendor/three.module.min.js';
 import { rng } from './core.js';
+import { plush, leafGeometry } from './art.js';
+import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 
 const C = h => new THREE.Color(h);
 
@@ -193,4 +195,65 @@ export function lawn(clumps, material = leafMaterial()) {
     sc.setScalar(c.h * (0.6 + Math.random() * 0.6)); m.compose(v, q, sc); mesh.setMatrixAt(i++, m);
   }
   mesh.instanceMatrix.needsUpdate = true; return mesh;
+}
+
+// ---------- the title screen's little plants, shared with the AR-off meadow (owner: "add mushrooms to our world in the
+// non-AR, from the title screen") ----------
+const sharedThings = new Map(), shared = (k, make) => sharedThings.get(k) || (sharedThings.set(k, make()), sharedThings.get(k));
+/** A tuft of grass blades. */
+export function grass(h, dark = 0x123f26, light = 0x6fd65a) {
+  const g = new THREE.Group();
+  for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(blade(), leafMaterial()); m.scale.setScalar(h * (0.7 + (i % 3) * 0.22)); m.rotation.set(-(Math.PI / 2 - 0.3 - (i % 3) * 0.16), i / 7 * Math.PI * 2 + i * 0.3, 0, 'YXZ'); g.add(m); }
+  return g;
+}
+/** A wildflower: a stem, two leaves and a little round flower. */
+export function flower(h, petal) {
+  const g = new THREE.Group(), stemM = shared('fstem', () => plush({ color: 0x2f8f3a, roughness: 0.7 }, 0.2));
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, h, 6), stemM); stem.position.y = h / 2; g.add(stem);
+  for (const s of [-1, 1]) { const l = new THREE.Mesh(shared('fleaf', () => leafGeometry(0.25, 0.8, 0x1f6a30, 0x7fd65a, true)), leafMaterial()); l.scale.setScalar(h * 0.35); l.position.y = h * (0.25 + (s + 1) * 0.1); l.rotation.set(-0.5, s * 1.6, 0, 'YXZ'); g.add(l); }
+  const head = new THREE.Group(); head.position.y = h; head.rotation.x = 0.5; g.add(head);
+  const pm = shared('petal' + petal, () => new THREE.MeshStandardMaterial({ color: petal, emissive: petal, emissiveIntensity: 0.25, roughness: 0.5 }));
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, pt = new THREE.Mesh(new THREE.SphereGeometry(h * 0.11, 8, 6), pm); pt.scale.set(1, 0.45, 1); pt.position.set(Math.cos(a) * h * 0.12, 0, Math.sin(a) * h * 0.12); head.add(pt); }
+  const mid = new THREE.Mesh(new THREE.SphereGeometry(h * 0.075, 8, 6), shared('fmid', () => new THREE.MeshBasicMaterial({ color: 0xffd23f }))); mid.position.y = h * 0.03; head.add(mid);
+  return g;
+}
+/** A glowing mushroom (or a little cluster of them), lit from inside like the Glowcap Kikis. */
+export function mushrooms(h, cap) {
+  const g = new THREE.Group(), stemM = shared('mstem', () => plush({ color: 0xf3e9ff, roughness: 0.6 }, 0.3)), capM = shared('cap' + cap, () => new THREE.MeshStandardMaterial({ color: cap, emissive: cap, emissiveIntensity: 0.85, roughness: 0.35 })), dotM = shared('mdot', () => new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  for (let i = 0; i < 3; i++) {
+    const k = [1, 0.62, 0.45][i], m = new THREE.Group(); m.position.set([0, 0.2, -0.16][i] * h * 2, 0, [0, 0.1, 0.12][i] * h * 2); m.rotation.z = [0, -0.2, 0.25][i]; g.add(m);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(h * k * 0.11, h * k * 0.15, h * k, 10), stemM); stem.position.y = h * k / 2; m.add(stem);
+    const c = new THREE.Mesh(new THREE.SphereGeometry(h * k * 0.42, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), capM); c.scale.y = 0.7; c.position.y = h * k * 0.92; m.add(c);
+    for (let j = 0; j < 5; j++) { const a = j * 1.3 + i, d = new THREE.Mesh(new THREE.SphereGeometry(h * k * 0.05, 6, 4), dotM); d.position.set(Math.cos(a) * h * k * 0.26, h * k * (0.92 + 0.2), Math.sin(a) * h * k * 0.26); m.add(d); }
+  }
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: radial([[0, '#ffffffaa'], [1, '#ffffff00']]), color: cap, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+  halo.scale.setScalar(h * 3.2); halo.position.y = h * 0.8; g.add(halo);
+  return g;
+}
+/** A soft round glow texture (cached by its colour stops). */
+const radials = new Map();
+export function radial(stops, size = 128) {
+  const key = JSON.stringify(stops); if (radials.has(key)) return radials.get(key);
+  const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'), g = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  for (const [o, col] of stops) g.addColorStop(o, col); x.fillStyle = g; x.fillRect(0, 0, size, size);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; radials.set(key, t); return t;
+}
+/** Merge the still meshes under root that share a material into one mesh each (fewer things for the phone to draw). */
+export function bake(root) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), buckets = new Map();
+  root.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.material.transparent || o.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) return;
+    const g = o.geometry, sig = Object.keys(g.attributes).sort().join() + (g.index ? '|i' : '|n') + '|' + o.material.uuid;
+    const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), c = g.clone().applyMatrix4(m);
+    if (m.determinant() < 0 && c.index) { const ix = c.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 2]; ix[i + 2] = t; } } // mirrored: keep faces facing out
+    if (!buckets.has(sig)) buckets.set(sig, { mat: o.material, geos: [], objs: [] });
+    const b = buckets.get(sig); b.geos.push(c); b.objs.push(o);
+  });
+  for (const { mat, geos, objs } of buckets.values()) {
+    if (geos.length < 2) continue;
+    const g = mergeGeometries(geos, false); geos.forEach(x => x.dispose()); if (!g) continue;
+    const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; root.add(mesh);
+    for (const o of objs) o.parent.remove(o);
+  }
 }

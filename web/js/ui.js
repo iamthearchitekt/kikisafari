@@ -73,7 +73,9 @@ function kikiStage(container, sp, sparkle = false) {
     const mid = (top - 0.12) / 2, dist = Math.max(3.2, (top + 0.4) / 2 / Math.tan(cam.fov * Math.PI / 360) * 1.06);
     cam.position.set(0, mid + 0.28, dist); cam.lookAt(0, mid, 0);
     kikiLights(scene, r, Math.max(1.3, top * 0.8), new THREE.Vector3(0, mid, 0)); // a real key light and shadows (art.js)
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.82, 0.08, 40), new THREE.MeshStandardMaterial({ color: 0xfff8de, roughness: 0.8 })); pad.position.y = -0.04; pad.receiveShadow = true; scene.add(pad);
+    // no stand under Kiki (owner: "I hate the weird little bases they are on"): its own soft shadow, and an invisible
+    // floor that only catches the key light's shadow
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(1.4, 40), new THREE.ShadowMaterial({ opacity: 0.22 })); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.001; floor.receiveShadow = true; scene.add(floor);
     const holder = new THREE.Group(); scene.add(holder); const sparkles = new Sparkles(scene);
     let k, motion, spin = 0.3, vel = 0;
     const set = id => { if (k) holder.remove(k); k = makeKiki(id, 1, sparkle); holder.add(k); motion = new KikiMotion(k, reducedMotion); };

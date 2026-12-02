@@ -364,9 +364,18 @@ function acornNut(capC) {
 /** One wave, its foot at the origin, curling over towards +z: a thick blade swept along a curl, wide across x. */
 function waveCurl(deep, foam, W, seed, R) {
   const curve = new THREE.CatmullRomCurve3([[0, 0.0, 0.1], [0, 0.3, 0.04], [0, 0.6, 0.02], [0, 0.84, 0.12], [0, 0.92, 0.32], [0, 0.84, 0.5], [0, 0.68, 0.52], [0, 0.6, 0.42], [0, 0.64, 0.34]].map(([x, y, z]) => V3(x, y, z)));
-  const S = 72, A = 20, pos = [], col = [], idx = [], mid = C(deep).lerp(C(0x7fe0ff), 0.55);
+  // (owner: "Wooder's water hair needs some dialing in, correct any geometry that's not naturally displaying"): the
+  // wave grows out of the head (a root that carries on down into it, narrowing, so no cut edge ever shows where the head
+  // curves away) and stays a real tube all the way round the curl, closing in a rounded tip (it used to thin to a 2 mm
+  // open sheet, which read as a paper peel)
+  const S = 72, A = 20, ROOT = 8, pos = [], col = [], idx = [], mid = C(deep).lerp(C(0x7fe0ff), 0.55);
+  for (let i = 0; i < ROOT; i++) {
+    const k = i / ROOT, c = V3(0, -0.32 * (1 - k), 0.1), w = W * (1 + 0.22 * (1 - k)), h = 0.29 * (1 + 0.18 * (1 - k)), dk = C(deep).multiplyScalar(0.9); // (flaring a little as it goes in: it rises out of the head like water)
+    for (let j = 0; j <= A; j++) { const a = j / A * Math.PI * 2; pos.push(w * Math.cos(a), c.y, c.z + h * Math.sin(a)); col.push(dk.r, dk.g, dk.b); }
+  }
   for (let i = 0; i <= S; i++) {
-    const t = i / S, c = curve.getPointAt(t), T = curve.getTangentAt(t), N = V3(0, -T.z, T.y).normalize(), w = W * (1 - 0.6 * Math.pow(t, 1.2)) * (0.92 + 0.08 * Math.sin(t * 9 + seed)), h = 0.27 * Math.pow(1 - t, 1.15) + 0.022; // a full body that thins to the curl
+    const t = i / S, c = curve.getPointAt(t), T = curve.getTangentAt(t), N = V3(0, -T.z, T.y).normalize(), cap = t > 0.93 ? Math.sqrt(Math.max(0, 1 - Math.pow((t - 0.93) / 0.07, 2))) : 1;
+    const w = W * (1 - 0.6 * Math.pow(t, 1.2)) * (0.92 + 0.08 * Math.sin(t * 9 + seed)) * cap, h = Math.max(0.27 * Math.pow(1 - t, 1.15) + 0.022, 0.075) * cap; // a full body that thins to the curl
     for (let j = 0; j <= A; j++) {
       const a = j / A * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), edge = Math.pow(Math.abs(ca), 3);
       const x = w * ca, q = c.clone().addScaledVector(N, h * sa * (1 - 0.5 * edge)); q.y += 0.03 * edge * Math.sin(seed + ca * 3) * t; q.x = x;
@@ -376,9 +385,10 @@ function waveCurl(deep, foam, W, seed, R) {
       k.multiplyScalar(0.9 + 0.12 * sa); col.push(k.r, k.g, k.b);
     }
   }
-  for (let i = 0; i < S; i++) for (let j = 0; j < A; j++) { const a = i * (A + 1) + j, b = a + A + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-  const parts = [[g, new THREE.Matrix4()]];
+  for (let i = 0; i < S + ROOT; i++) for (let j = 0; j < A; j++) { const a = i * (A + 1) + j, b = a + A + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  const g2 = mergeVertices(g, 1e-5); g2.computeVertexNormals(); g.dispose(); // (seams welded: smooth all round)
+  const parts = [[g2, new THREE.Matrix4()]];
   return parts;
 }
 /** A lily pad, draped like a beret: notched, veined, lighter at the rim. */
@@ -544,7 +554,9 @@ const CROWNS = {
   tide(look, R, Y) {
     const parts = [], glowy = !!look.glow;
     // a big curl in the middle (curling to your right) and two smaller ones either side, curling outwards
-    [[-0.12, 0.02, Math.PI / 2, 1.25], [-0.55, -0.1, -Math.PI / 2 - 0.3, 0.9], [0.55, -0.12, Math.PI / 2 - 0.3, 0.88]].forEach(([x, z, yaw, s], k) => parts.push(...moveParts(waveCurl(look.c1, look.c2, 0.28, k * 1.7 + 2, R), M4(x, Y - 0.14, z, 0, yaw, s, s, s))));
+    // (the side ones a little further in and leaning outwards with the head's curve, so they grow out of it rather than
+    // standing off its sides)
+    [[-0.12, 0.02, Math.PI / 2, 1.25, 0, 0], [-0.44, -0.1, -Math.PI / 2 - 0.3, 0.9, 0.34, 0.06], [0.44, -0.12, Math.PI / 2 - 0.3, 0.88, 0.34, 0.06]].forEach(([x, z, yaw, s, lean, drop], k) => parts.push(...moveParts(waveCurl(look.c1, look.c2, 0.28, k * 1.7 + 2, R), M4(x, Y - 0.14 - drop, z, lean, yaw, s, s, s))));
     return parts;
   },
   // Pebble Kiki: three smooth river pebbles, balanced.
@@ -771,11 +783,8 @@ const CROWNS = {
     return parts;
   },
   lantern(look, R, Y) {
-    const parts = CROWNS.antenna({ ...look, c2: 0xfff27a }, R, Y), hx = 0.42, hy = Y + 0.46, hz = 0.12;
-    parts.push(at(cyl(0.012, 0.012, 0.22, 0x3a2a1a, 4), hx, hy + 0.14, hz));
-    parts.push([paint(new THREE.SphereGeometry(0.2, 20, 14), (x, y) => C(look.c2).lerp(C(0xfff6c8), smooth(-0.1, 0.15, -Math.abs(y) + 0.1))), M4(hx, hy - 0.05, hz, 0, 0, 1, 1.15, 1), 'glow']); // a lantern that shines
-    parts.push(at(cyl(0.08, 0.1, 0.05, 0x3a2a1a, 10), hx, hy + 0.13, hz), at(cyl(0.1, 0.07, 0.05, 0x3a2a1a, 10), hx, hy - 0.23, hz));
-    return parts;
+    // (no lantern dangling from the antenna any more, owner: "I hate the little ball dangling")
+    return CROWNS.antenna({ ...look, c2: 0xfff27a }, R, Y);
   },
 
 

@@ -3,7 +3,7 @@
 // spots clear, a ring of real trees and bushes in the distance, and fireflies at night. Moods: 'day', 'night', 'raid'.
 import * as THREE from '../vendor/three.module.min.js';
 import { rng } from './core.js';
-import { realTree, realBush, lawn } from './foliage.js';
+import { realTree, realBush, lawn, frond, leafMaterial, mushrooms, flower, bake } from './foliage.js';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 
 const MOODS = {
@@ -44,7 +44,7 @@ function flowers(spots, r) {
  * The meadow, centred on (0, y, 0). keepClear: [{ x, z, r }] spots left bare (where Kikis stand). grassRadius: how far
  * the grass carpet reaches. treeRing: [near, far] radius of the trees. Returns { group, fog, update(dt, t) }.
  */
-export function meadow({ mood = 'day', y = 0, keepClear = [], grassRadius = 7, treeRing = [14, 22], trees = 10, seed = 3, density = 9, forest = 0, softGround = false } = {}) {
+export function meadow({ mood = 'day', y = 0, keepClear = [], grassRadius = 7, treeRing = [14, 22], trees = 10, seed = 3, density = 9, forest = 0, softGround = false, underbrush = false } = {}) {
   const M = MOODS[mood] || MOODS.day, r = rng(seed), group = new THREE.Group(); group.position.y = y;
   // sky dome
   const R = 70, sky = new THREE.SphereGeometry(R, 32, 16), sp = sky.attributes.position, sc = [], top = new THREE.Color(M.top), hor = new THREE.Color(M.horizon);
@@ -72,11 +72,43 @@ export function meadow({ mood = 'day', y = 0, keepClear = [], grassRadius = 7, t
   } else group.add(lawn(clumps));
   if (spots.length) group.add(flowers(spots, r));
   // the tree line, with bushes in front
+  const trunks = [];
   for (let i = 0; i < trees; i++) {
     const a = i / trees * Math.PI * 2 + r.next() * 0.4, d = treeRing[0] + r.next() * (treeRing[1] - treeRing[0]);
     const { group: t } = realTree({ h: 5 + r.next() * 4, r0: 0.3 + r.next() * 0.15, lean: (r.next() - 0.5) * 0.8, seed: 50 + i, leaves: 0.42, crownWidth: 3.6 + r.next() * 1.4 });
-    t.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); t.rotation.y = r.next() * 6.28; group.add(t);
+    t.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); t.rotation.y = r.next() * 6.28; group.add(t); trunks.push({ a, d });
     const b = realBush(0.7 + r.next() * 0.5, r.next() < 0.5 ? [0xff8fc8, 0xfff27a, 0x9fd8ff][i % 3] : null, 80 + i); const a2 = a + Math.PI / trees; b.position.set(Math.cos(a2) * (treeRing[0] - 2), 0, Math.sin(a2) * (treeRing[0] - 2)); group.add(b);
+  }
+  // Underbrush from the title screen (owner: "add way more of that underbrush between the trees and behind the Kiki … in
+  // the style of the title screen, just use those trees and whatever"; "add mushrooms to our world in the non-AR, from
+  // the title screen"): ferns, flowering bushes, wildflowers and glowing mushrooms in a ring from a few metres out (the
+  // ground round you stays clear for throwing) to past the trees, thickest at the tree trunks. All the ferns are one
+  // instanced mesh and the rest is merged, so it stays light on the phone.
+  if (underbrush) {
+    const ub = new THREE.Group(), NEAR = 3.4, FAR = treeRing[1] + 3, caps = [0x4fd8ff, 0xff4fd8, 0xb46bff, 0x6dffb0], petals = ['#ff8fc8', '#fff27a', '#9fd8ff', '#ffffff', '#c4a8ff'];
+    const ferns = [], spot = (lo, hi) => { const a = r.next() * Math.PI * 2, d = lo + Math.sqrt(r.next()) * (hi - lo); return [Math.cos(a) * d, Math.sin(a) * d]; };
+    const put = (o, x, z) => { if (clear(x, z)) return; o.position.set(x, 0, z); o.rotation.y = r.next() * 6.28; ub.add(o); };
+    // behind Kiki: low ferns, small bushes, wildflowers and mushrooms
+    for (let i = 0; i < 70; i++) { const [x, z] = spot(NEAR, 9); if (!clear(x, z)) ferns.push({ x, z, size: 0.5 + r.next() * 0.35 }); }
+    for (let i = 0; i < 20; i++) { const [x, z] = spot(NEAR + 0.6, 9); put(realBush(0.38 + r.next() * 0.25, r.next() < 0.6 ? [0xff8fc8, 0xfff27a, 0x9fd8ff][i % 3] : null, 200 + i), x, z); }
+    for (let i = 0; i < 60; i++) { const [x, z] = spot(NEAR, 8); put(flower(0.22 + r.next() * 0.14, petals[i % petals.length]), x, z); }
+    for (let i = 0; i < 44; i++) { const [x, z] = spot(NEAR, 10); put(mushrooms(0.24 + r.next() * 0.22, caps[i % 4]), x, z); }
+    // between the trees: big ferns and bushes all round, mushrooms at the foot of each trunk
+    for (let i = 0; i < 170; i++) { const [x, z] = spot(9, FAR); ferns.push({ x, z, size: 1.1 + r.next() * 0.7 }); }
+    for (let i = 0; i < 26; i++) { const [x, z] = spot(10, FAR); put(realBush(0.9 + r.next() * 0.5, r.next() < 0.5 ? [0xff8fc8, 0xfff27a, 0x9fd8ff][i % 3] : null, 300 + i), x, z); }
+    trunks.forEach(({ a, d }, i) => {
+      for (let k = 0; k < 3; k++) { const aa = a + (r.next() - 0.5) * 0.12, dd = d - 1 - r.next() * 1.5; ferns.push({ x: Math.cos(aa) * dd, z: Math.sin(aa) * dd, size: 1.2 + r.next() * 0.6 }); }
+      const aa = a + (r.next() - 0.5) * 0.08, dd = d - 0.9; put(mushrooms(0.5 + r.next() * 0.35, caps[i % 4]), Math.cos(aa) * dd, Math.sin(aa) * dd);
+    });
+    bake(ub); group.add(ub);
+    // the ferns: 11 fronds each, all in one instanced mesh
+    const per = 11, fm = new THREE.InstancedMesh(frond(), leafMaterial(), ferns.length * per), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), pv = new THREE.Vector3(), col = new THREE.Color();
+    let k = 0; const dim = mood === 'day' ? 1 : 0.55;
+    for (const f of ferns) for (let i = 0; i < per; i++) {
+      e.set(-(0.15 + r.next() * 0.45), i / per * Math.PI * 2 + r.next() * 0.4, 0, 'YXZ'); q.setFromEuler(e); sc.setScalar(f.size * (0.75 + r.next() * 0.45));
+      m.compose(pv.set(f.x, 0, f.z), q, sc); fm.setMatrixAt(k, m); fm.setColorAt(k++, col.setHSL(0.27 + r.next() * 0.05, 0.55, (0.55 + r.next() * 0.2) * dim));
+    }
+    fm.instanceMatrix.needsUpdate = true; fm.instanceColor.needsUpdate = true; group.add(fm);
   }
   // a forest edge further out (forest: how many tree crowns; owner preview #4): soft rounded crowns in a band all round,
   // so a catch with AR off has a full tree line behind Kiki, not one lone tree
