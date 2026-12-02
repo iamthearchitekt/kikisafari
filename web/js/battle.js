@@ -61,10 +61,10 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
     const b = new R.Battle(mine, theirs, { time, aiQuick, aiCharged, raid });
     const el = document.createElement('div'); el.className = 'battle' + (raid ? ' raid' : '');
     el.innerHTML = `<div class="bstage"></div>
-      <div class="btop safe-top"><div class="bcard sticker them"></div><div class="btimer sticker"></div></div>
+      <div class="btop safe-top"><div class="bcard sticker b-them"></div><div class="btimer sticker"></div></div>
       <div class="btitle">${esc(title)}</div>
       <div class="bfloat"></div><div class="btele" hidden>!</div>
-      <div class="bbottom"><div class="bcard sticker me"></div><button type="button" class="charge" aria-label="Charged move"><span class="cfill"></span><b></b></button></div>
+      <div class="bbottom"><div class="bcard sticker b-me"></div><button type="button" class="charge" aria-label="Charged move"><span class="cfill"></span><b></b></button></div>
       <div class="bhint">Tap to attack · swipe sideways to dodge</div>
       <button type="button" class="pill small cream brun">Run</button>`;
     $('overlay').appendChild(el); app.inBattle = true;
@@ -112,7 +112,7 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
     };
     const card = (f, side) => `<div class="bname">${esc(f.name)} ${elChip(f.el)} <span class="d">Lv ${f.lvl}</span></div><div class="hpbar big"><i style="width:${f.hp / f.maxHp * 100}%;background:${f.hp / f.maxHp > 0.5 ? '#5fd34b' : f.hp / f.maxHp > 0.2 ? '#ffcf2e' : '#ff4d4d'}"></i></div><div class="bteam">${b.sides[side].map(x => `<i class="${x.hp > 0 ? '' : 'out'}${x === f ? ' cur' : ''}"></i>`).join('')}<span class="d">${Math.ceil(f.hp)} / ${f.maxHp} HP</span></div>`;
     const hud = () => {
-      if (b.me) q('.me').innerHTML = card(b.me, 0); if (b.them) q('.them').innerHTML = card(b.them, 1);
+      if (b.me) q('.b-me').innerHTML = card(b.me, 0); if (b.them) q('.b-them').innerHTML = card(b.them, 1); // (not .me: that's the map's round explorer button)
       const left = Math.max(0, Math.ceil(b.time - b.t)); q('.btimer').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
       const e = b.me ? b.me.energy : 0; q('.cfill').style.setProperty('--e', Math.min(1, e / R.CHARGED.cost));
       q('.charge b').textContent = b.me ? (e >= R.CHARGED.cost ? R.MOVES[b.me.el][1] + '!' : R.MOVES[b.me.el][1]) : ''; q('.charge').classList.toggle('ready', e >= R.CHARGED.cost);
