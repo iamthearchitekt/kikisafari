@@ -9,6 +9,7 @@ import { $, toast, panel, hx, sfx, voice, pop, shake, reducedMotion, wait, debug
 import { liveStage, levelUps, guide, confirm } from './ui.js';
 import { spiralRite } from './rite.js';
 import { meadow } from './meadow.js';
+import { addAura } from './aura.js';
 import { snapshot } from './online.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -76,12 +77,15 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
       cam = c; const tall = innerHeight > innerWidth; c.position.set(-0.55, tall ? 1.7 : 1.35, tall ? 5.4 : 4.4); c.lookAt(0.05, 0.55, -0.35); c.fov = tall ? 52 : 38; c.updateProjectionMatrix();
       // the arena: a meadow (a moonlit portal clearing for raids). No stone daises under the Kikis (owner: "yes to removing
       // the battle bases"): they stand on the grass, in a clear patch
-      const md = meadow({ mood: raid ? 'raid' : 'day', keepClear: [{ x: PA.x, z: PA.z, r: 0.9 }, { x: PB.x, z: PB.z, r: raid ? 1.4 : 1.05 }], grassRadius: 7, treeRing: [11, 19], trees: 11 });
+      // (with the AR-off meadow's underbrush and glowing mushrooms round the arena, owner: kept clear of the Kikis and of
+      // the view between the camera and them)
+      const md = meadow({ mood: raid ? 'raid' : 'day', keepClear: [{ x: PA.x, z: PA.z, r: 0.9 }, { x: PB.x, z: PB.z, r: raid ? 1.4 : 1.05 }, { x: -0.3, z: 0, r: 2.4 }, { x: -0.5, z: 4.2, r: 3.2 }], grassRadius: 7, treeRing: [11, 19], trees: 11, underbrush: true });
       scene.add(md.group); scene.fog = new THREE.Fog(md.fog, 12, 42);
       // a real key light with shadows over the arena (the Kikis' shading and their shadows on the ground)
       kikiLights(scene, r, 2.6, new THREE.Vector3(0, 0.5, -0.2)); md.group.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.geometry.type === 'CircleGeometry') o.receiveShadow = true; });
       sparkles = new Sparkles(scene);
       return { update(dt, t) {
+        for (const k of [A, B]) if (k && k.userData.aura) k.userData.aura.update(dt, t); // (their elements' auras)
         md.update(dt, t);
         if (A) { A.position.set(PA.x + slide, PA.y, PA.z); slide += (slideTo - slide) * Math.min(1, dt * 14); if (Math.abs(slideTo) > 0 && Math.abs(slide - slideTo) < 0.02) slideTo = 0; A.scale.setScalar(A.userData.s * (1 + flashA * 0.12)); flashA = Math.max(0, flashA - dt * 4); motA.update(dt); }
         if (B) { B.scale.setScalar(B.userData.s * (1 + flashB * 0.12)); flashB = Math.max(0, flashB - dt * 4); motB.update(dt); }
@@ -94,6 +98,7 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
       const old = side ? B : A; if (old) scene.remove(old);
       const h = side ? (raid ? 1.12 : 0.8) : 0.7, k = makeKiki(f.sp, h, f.sparkle), pos = side ? PB : PA; k.position.copy(pos);
       k.rotation.y = Math.atan2((side ? PA : PB).x - pos.x, (side ? PA : PB).z - pos.z); k.userData.s = k.scale.x; scene.add(k);
+      k.userData.aura = addAura(k, C.variant(f.sp).element, reducedMotion()); // its element's glow and particles, as in catches (aura.js)
       const m = new KikiMotion(k, reducedMotion);
       if (side) { B = k; motB = m; } else { A = k; motA = m; }
     };
