@@ -460,3 +460,13 @@ body:has(.battle) .pop { top: auto; bottom: calc(var(--sab) + 150px); font-size:
 @media (prefers-reduced-motion: reduce) { .stop-screen .sky::before, .stop-screen .sky i, .stop-screen .ring, .stop-screen .orbit, .stop-screen .rune, .stop-screen .core img, .stop-screen .disc::before { animation: none !important; } }
 .look-stage { position: relative; }
 .look-stage.loading::after { content: 'Loading…'; position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); padding: 3px 12px; border-radius: 999px; background: rgba(255,255,255,.85); color: var(--navy); font-family: 'Lilita One'; font-size: 14px; }
+
+/* the evolution, full screen (ui.js evolveShow) */
+.evolve-screen { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(circle at 50% 44%, #4a1a9e 0%, #1c0b4a 46%, #08041c 100%); }
+.evolve-screen .ev-stage { position: absolute; inset: 0; z-index: 1; }
+.evolve-screen .ev-fx { z-index: 2; }
+.evolve-screen .ev-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 4; }
+.evolve-screen .ev-banner { position: absolute; left: 0; right: 0; bottom: calc(var(--sab) + 26px); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 18px; transition: opacity .45s, transform .45s; }
+.evolve-screen .ev-banner.hide { opacity: 0; transform: translateY(24px); pointer-events: none; }
+.evolve-screen .ev-title { font-family: 'Lilita One'; font-size: 42px; color: #ffd84a; -webkit-text-stroke: 3px var(--navy); paint-order: stroke fill; text-shadow: 0 5px 0 rgba(24, 35, 122, .55); }
+.evolve-screen .ev-line { padding: 10px 18px; font-size: 19px; text-align: center; max-width: 92%; }

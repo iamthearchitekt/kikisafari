@@ -3,11 +3,11 @@
 import * as THREE from '../vendor/three.module.min.js';
 import * as C from './core.js';
 import * as R from './rules.js';
-import { makeKiki, KikiMotion, dropShapes, kikiLights, portrait, OUTFITS, SKINS, Sparkles, makeExplorer, lookOf, encodeLook, BEARDS, HATS, HAIR_COLORS, CLOTHES, SEXES, SHIRTS, LEGWEAR, HAIRDOS, HAIR_FOR, SHOES, SHOE_COLORS, SHADES, FRAMES, LENSES, loadExplorerKit, preloadExplorer, explorerReady, forgetExplorerPortraits } from './art.js';
-import { $, toast, panel, hx, sfx, voice, settings, reducedMotion, wait, fmtDist, fmtKm } from './services.js';
+import { makeKiki, KikiMotion, vortexify, dropShapes, kikiLights, portrait, OUTFITS, SKINS, Sparkles, makeExplorer, lookOf, encodeLook, BEARDS, HATS, HAIR_COLORS, CLOTHES, SEXES, SHIRTS, LEGWEAR, HAIRDOS, HAIR_FOR, SHOES, SHOE_COLORS, SHADES, FRAMES, LENSES, loadExplorerKit, preloadExplorer, explorerReady, forgetExplorerPortraits } from './art.js';
+import { $, vibe, toast, panel, hx, sfx, voice, settings, reducedMotion, wait, fmtDist, fmtKm } from './services.js';
 import { openShop, openPrivacy } from './shop.js';
 import { setMusic } from './music.js';
-import { stopClimax } from './stopfx.js';
+import { stopClimax, makeFx } from './stopfx.js';
 import { premium, light } from './lux.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -148,7 +148,7 @@ export function openKiki(app, uid, onChange = () => {}) {
   const p = app.progress, k = p.kikis.find(x => x.uid === uid); if (!k) return;
   const s = screen(`<div class="sheet-head"><button class="pill small cream" data-x>Back</button><h2></h2><button class="mini" data-fav></button></div>
     <div class="stage"></div><div class="sheet-body" style="padding-top:0"></div>`);
-  const st = kikiStage(s.q('.stage'), k.sp, !!k.sparkle);
+  let st = kikiStage(s.q('.stage'), k.sp, !!k.sparkle);
   const close = () => { st.stop(); s.close(); onChange(); };
   s.q('[data-x]').onclick = () => { sfx('button', 0.3); close(); };
   s.q('[data-fav]').onclick = () => { k.fav = !k.fav; app.save(); hx.light(); sfx('button', 0.3); render(); };
@@ -193,7 +193,8 @@ export function openKiki(app, uid, onChange = () => {}) {
       const c = R.canEvolve(p, k); if (!c.ok) { hx.warning(); return toast(c.why); }
       if (!await confirm(`Evolve ${esc(kikiName(k))} into ${C.variant(c.to).name}? It costs ${c.cost} ${R.fluffName(fam)}.`, 'Evolve')) return;
       const res = R.evolve(p, k); p.stats.evolved++; app.save(); did(app, { type: 'evolve' });
-      await evolveShow(s, st, res);
+      await evolveShow(res, !!k.sparkle);
+      st = kikiStage(s.q('.stage'), k.sp, !!k.sparkle); // (the page's own stage again, with the evolved Kiki)
       const ups = R.giveXp(p, res.xp); app.save(); app.refreshHud();
       toast(`+${res.xp} XP${res.first ? ' · New in your Safari Log!' : ''}`, 2600);
       render(); await levelUps(app, ups);
@@ -232,26 +233,72 @@ function appraisePanel(k) {
 }
 
 /** The evolution: Kiki flickers between forms faster and faster, then bursts into the new one. */
-async function evolveShow(s, st, res) {
-  const stageEl = s.q('.stage'), flash = document.createElement('div');
-  flash.style.cssText = 'position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .12s'; stageEl.appendChild(flash);
-  s.q('.sheet-body').style.visibility = 'hidden';
-  const api = st.api; api.motion.stop(); sfx('portal', 0.5);
-  const t0 = performance.now(), dur = reducedMotion() ? 1600 : 3200;
-  let shown = res.from.id;
-  while (performance.now() - t0 < dur) {
-    const k = (performance.now() - t0) / dur, gap = 420 * (1 - k) + 50;
-    shown = shown === res.from.id ? res.to.id : res.from.id; api.set(shown); flash.style.opacity = 0.35 + k * 0.5; hx.tick();
-    api.sparkles.burst(new THREE.Vector3((Math.random() - 0.5) * 1.2, 0.3 + Math.random() * 1.2, 0.4), 3, 0xffffff, 0.06, 0.4, 0.6);
-    await wait(gap); flash.style.opacity = 0.1;
-  }
-  api.set(res.to.id); flash.style.transition = 'opacity .8s'; flash.style.opacity = 1; await wait(60); flash.style.opacity = 0;
-  api.sparkles.burst(new THREE.Vector3(0, 0.7, 0.2), 40, 0xffcf2e, 0.09, 1.6, 1.0); api.sparkles.burst(new THREE.Vector3(0, 0.7, 0.2), 24, 0x7a00ff, 0.08, 1.2, 0.9);
-  sfx('burst', 0.55); hx.success(); voice('yay', 0.8);
-  api.motion.play(api.motion.randomDance());
-  const msg = document.createElement('div'); msg.className = 'sticker'; msg.style.cssText = 'position:absolute;left:50%;bottom:8px;transform:translateX(-50%);padding:6px 14px;font-size:17px;text-align:center;width:max-content;max-width:92%';
-  msg.innerHTML = `Your ${esc(res.from.name)} evolved into <b>${esc(res.to.name)}</b>!`; stageEl.appendChild(msg);
-  await wait(2200); msg.remove(); flash.remove(); s.q('.sheet-body').style.visibility = '';
+/** The evolution, full screen (owner: "the evolution sequence is super weak"): the ultraviolet portal light of the supply
+ *  stop round Kiki; Kiki turns into a glowing silhouette as light gathers into it; it flickers between its old and new
+ *  shape, faster and faster, as the phone rumbles; a flash and a shockwave, and the new Kiki stands there in full colour
+ *  and bigger, and dances. A banner, and Continue. */
+async function evolveShow(res, sparkle) {
+  const reduced = reducedMotion(), el = document.createElement('div'); el.className = 'evolve-screen';
+  el.innerHTML = `<div class="ev-stage"></div><div class="ev-flash"></div>
+    <div class="ev-banner hide"><div class="ev-title">Congratulations!</div><div class="sticker ev-line">Your ${esc(res.from.name)} evolved into <b>${esc(res.to.name)}</b>!</div><button type="button" class="pill play">Continue</button></div>`;
+  $('overlay').appendChild(el);
+  let k = null, motion = null, vx = null, sparkles = null, cam = null, mid = 0.6;
+  const holder = new THREE.Group(), set = id => {
+    if (k) { holder.remove(k); dropShapes(k); }
+    k = makeKiki(id, 1, sparkle); k.userData.s0 = k.scale.x; holder.add(k); motion = new KikiMotion(k, reducedMotion); motion.idling = false; vx = vortexify(k);
+  };
+  const ev = liveStage(el.querySelector('.ev-stage'), (scene, c, r) => {
+    cam = c; let top = 1;
+    for (const id of [res.from.id, res.to.id]) { const t = makeKiki(id, 1); t.remove(t.userData.shadow); top = Math.max(top, new THREE.Box3().setFromObject(t).max.y); dropShapes(t); }
+    mid = (top - 0.12) / 2; const dist = Math.max(3.6, (top + 0.5) / 2 / Math.tan(c.fov * Math.PI / 360) * 1.6);
+    c.position.set(0, mid + 0.3 - top * 0.3, dist); c.lookAt(0, mid - top * 0.3, 0); // (Kiki above the middle, clear of the banner)
+    kikiLights(scene, r, Math.max(1.3, top * 0.8), new THREE.Vector3(0, mid, 0));
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(1.6, 40), new THREE.ShadowMaterial({ opacity: 0.3 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+    scene.add(holder); sparkles = new Sparkles(scene); set(res.from.id);
+    return { update(dt) { motion.update(dt); sparkles.update(dt); } };
+  });
+  // the light round Kiki (stopfx.js), centred on its middle
+  const fx = reduced ? null : makeFx(el, 'stop-fx ev-fx'), v = new THREE.Vector3(), w = new THREE.Vector3();
+  const disc = { getBoundingClientRect() { v.set(0, mid, 0).project(cam); w.set(0, mid * 2.1, 0).project(cam); const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight, rr = Math.max(40, Math.abs(w.y - v.y) / 2 * innerHeight); return { left: x - rr, top: y - rr, width: rr * 2, height: rr * 2 }; } };
+  const centre = () => new THREE.Vector3(0, mid, 0.2);
+  const CHARGE = reduced ? 1.2 : 2.4, SWAP = reduced ? 1.2 : 2.6, AFTER = 1.6;
+  let t = 0, last = performance.now(), spin = 0, glow = 0, shown = res.from.id, nextSwap = CHARGE, nextTick = 0, nextPull = 0, rumbled = false, revealed = false, burst = -1;
+  sfx('portal', 0.5); sfx('rise', 0.5); hx.medium();
+  await new Promise(done => {
+    const frame = now => {
+      if (!el.isConnected) return done();
+      const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+      if (t < CHARGE) {
+        // charging: Kiki fills with light, pulsing; light is pulled into it from all round
+        const k1 = t / CHARGE; glow = 2.2 * k1 * k1; spin += dt * (1 + 3 * k1);
+        if (!reduced) k.scale.setScalar(k.userData.s0 * (1 + 0.05 * k1 * Math.sin(t * 12)));
+        if (t > nextPull) { nextPull = t + 0.22; sparkles.implode(centre(), 1.3, 10, Math.random() < 0.5 ? 0xffffff : 0xb48cff, 0.05, 0.5); }
+        if (t > nextTick) { nextTick = t + 0.32 - 0.18 * k1; hx.tick(); }
+      } else if (t < CHARGE + SWAP) {
+        // the change: old and new shape, faster and faster
+        const k2 = (t - CHARGE) / SWAP; glow = 2.2; spin += dt * 7;
+        if (t >= nextSwap) { shown = shown === res.from.id ? res.to.id : res.from.id; set(shown); nextSwap = t + Math.max(0.05, 0.42 * (1 - k2) * (1 - k2)); sfx('tick', 0.25 + 0.3 * k2, 0.8 + 0.8 * k2); vibe(8 + Math.round(10 * k2)); }
+        if (t > nextPull) { nextPull = t + 0.14; sparkles.implode(centre(), 1.1, 8, 0xffffff, 0.045, 0.35); }
+        if (!rumbled && k2 > 0.7 && !reduced) { rumbled = true; vibe([20, 30, 30, 25, 40, 20, 60, 15, 80]); }
+      } else if (!revealed) {
+        // the reveal
+        revealed = true; set(res.to.id); burst = 0;
+        const f = el.querySelector('.ev-flash'); f.style.transition = 'none'; f.style.opacity = 1; requestAnimationFrame(() => { f.style.transition = 'opacity .9s'; f.style.opacity = 0; });
+        sparkles.burst(centre(), 46, 0xffcf2e, 0.09, 1.7, 1.0); sparkles.burst(centre(), 30, 0xb48cff, 0.08, 1.3, 0.9); sparkles.burst(centre(), 20, 0xffffff, 0.06, 2.0, 0.7);
+        sfx('climax', 0.7); sfx('burst', 0.55); vibe(reduced ? 40 : [80, 30, 120, 40, 200]); hx.success(); voice('yay', 0.8);
+        motion.play(motion.randomDance());
+      } else {
+        glow = Math.max(0, glow - dt * 2.4); burst += dt; spin += dt;
+        if (t > CHARGE + SWAP + 0.6) el.querySelector('.ev-banner').classList.remove('hide');
+      }
+      vx.glow(glow, t);
+      if (fx) fx.draw(t, Math.min(1, 0.25 + Math.min(1, t / (CHARGE + SWAP)) * 0.8), burst, spin, burst < 0 ? 1 : Math.max(0, 1 - Math.max(0, burst - 0.6) / 1.2), disc);
+      if (revealed && t > CHARGE + SWAP + AFTER && !el.dataset.wait) { el.dataset.wait = '1'; el.querySelector('.ev-banner button').onclick = () => { sfx('button', 0.35); hx.light(); done(); }; }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  if (fx) fx.dispose(); ev.stop(); el.remove();
 }
 
 // ---------- level up ----------
