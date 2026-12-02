@@ -251,6 +251,10 @@ export const KIKI_CELL = 55, SPAWN_CHANCE = 0.6, VISIT_EVERY = 300, STOP_CELL = 
 export const WORLD_SEED = 'KIKISAFARI-1';
 
 /** Everything near the player: Kikis, supply stops and Rune Circles (real landmarks when map data is loaded). */
+/** Rune Circles placed by hand, for everyone (added at the owner's request; landmark circles come from the map data). */
+export const FIXED_CIRCLES = [
+  { id: 'circle:fixed:oregon-ave', name: 'Oregon Avenue Rune Circle', where: { lat: 39.228089, lon: -76.661659 } },
+];
 export function nearby(me, now, { home = null, progress = null, caught = new Set(), data = null, range = NEARBY, boost = null, featured = null, memo = null } = {}) {
   const mods = { boost, featured };
   // A Kiki keeps the kind it first showed as, all session (owner: "when I go to capture a Kiki it switches to another").
@@ -283,13 +287,15 @@ export function nearby(me, now, { home = null, progress = null, caught = new Set
   }
   if (mapped) {
     for (const s of data.stops()) list.push({ kind: 'stop', id: s.id, name: s.name, where: s.where });
-    for (const c of data.circles()) addCircle(list, c.id, c.name, c.where, now, date, progress, caught, data, mods);
+    // (a map circle right on top of a fixed one gives way to it)
+    for (const c of data.circles()) if (!FIXED_CIRCLES.some(f => distance(f.where, c.where) < 60)) addCircle(list, c.id, c.name, c.where, now, date, progress, caught, data, mods);
   } else {
     for (const c of cellsAround(me, range, STOP_CELL)) {
       const r = rng(hash(WORLD_SEED, c.x, c.y, 5));
       list.push({ kind: 'stop', id: `s:${c.x}:${c.y}`, name: 'Supply Stop', where: c.at(STOP_CELL * (0.15 + 0.7 * r.next()), STOP_CELL * (0.15 + 0.7 * r.next())) });
     }
   }
+  for (const c of FIXED_CIRCLES) if (distance(me, c.where) <= CIRCLE_RANGE + range) addCircle(list, c.id, c.name, c.where, now, date, progress, caught, data, mods);
   if (home) {
     addCircle(list, 'circle:home', 'Home Rune Circle', home, now, date, progress, caught, data, mods);
     list.push({ kind: 'stop', id: 's:home', name: 'Circle Supply Stop', where: fromLocal(home, 9, -6) });

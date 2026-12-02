@@ -71,6 +71,14 @@ test('keepers pay sprouts', () => {
   const p = C.newProgress(); C.progressApi.takeCircle(p, 'c', 'pine', 80, 1000);
   assert.equal(C.progressApi.collectCircle(p, 'c', 2700), 0); assert.equal(C.progressApi.collectCircle(p, 'c', 4700), 40);
 });
+test('fixed Rune Circles show up for everyone nearby, and not far away', () => {
+  const now = 1790000000;
+  for (const f of C.FIXED_CIRCLES) {
+    const near = C.nearby(C.fromLocal(f.where, 120, -80), now), far = C.nearby(C.fromLocal(f.where, 2000, 0), now);
+    assert(near.some(t => t.kind === 'circle' && t.id === f.id), 'fixed circle nearby');
+    assert(!far.some(t => t.id === f.id), 'not 2 km away');
+  }
+});
 test('live world: deterministic, sorted, home circle with wanderer and stop', () => {
   const me = { lat: 51.5079, lon: -0.0877 }, now = 1800000000;
   const a = C.nearby(me, now), b = C.nearby(me, now);
