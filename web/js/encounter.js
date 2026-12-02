@@ -12,6 +12,8 @@ import { makeKiki, KikiMotion, makeRuneStone, makePortal, vortexify, makeTreat, 
 import { EYE } from './world.js';
 import { $, hx, sfx, voice, pop, shake, toast, tuning, reducedMotion, settings, view } from './services.js';
 import { liveStage } from './ui.js';
+import { addAura } from './aura.js';
+import { makeFx } from './stopfx.js';
 
 // The stone in your hand: almost at the bottom of the screen and close, as if you're holding it out (owner preview #4:
 // "bring the rune stone down to the bottom like they do the Poké Balls, and enlarge it, like it's almost in your hand",
@@ -60,6 +62,7 @@ export class Encounter {
     this.kiki = makeKiki(this.v.id, KIKI_H * C.individualSize(this.rec.h, this.v.cm), !!this.rec.sparkle); this.kiki.position.copy(this.home); this.group.add(this.kiki);
     this.kiki.rotation.y = Math.atan2(-this.home.x, -this.home.z);
     this.motion = new KikiMotion(this.kiki, reducedMotion);
+    this.aura = addAura(this.kiki, this.v.element, reducedMotion()); // its element's glow and particles (aura.js)
     this.scale = this.kiki.scale.x;
     if (this.app.arOn) this.kiki.userData.shadow.material.opacity = 0.6; // a darker shadow so Kiki sits on the floor in the camera picture
     this.portal = makePortal(0.62 * GROW); this.group.add(this.portal);
@@ -205,6 +208,30 @@ export class Encounter {
     this.camera.position.y = low ? LOW - EYE : 0;
     if (!o.have || o.locked) { o.yaw = Math.atan2(-this.home.x, -this.home.z); o.pitch = low ? -Math.atan2(LOW - 0.3, d) - 0.03 : -Math.atan2(EYE - 0.25, d) - 0.06; } // (Kiki just above the middle, clear of the stone)
   }
+  // ---------- the portal's magic (owner: "the capture Kiki portal after throwing the stone needs some magic shaders, like
+  // the supply rune thing sort of; when the Kiki goes in the rune it needs to glow and pulse"): the supply stop's
+  // ultraviolet light (stopfx.js) drawn over the scene, centred on the portal: spiral arms of violet mist winding up
+  // round it and a brightening rim as it opens and swallows Kiki, then a flash and a shockwave as the stone seals.
+  startFx() {
+    if (this.fx || reducedMotion()) return;
+    this.fx = makeFx(document.body, 'catch-fx'); if (!this.fx) return;
+    this.fxS = { t: 0, charge: 0.2, to: 0.5, spin: 0, spinV: 1.2, burst: -1, fade: 1 };
+    const self = this, p = new THREE.Vector3(), q = new THREE.Vector3();
+    this.fxDisc = { getBoundingClientRect() {
+      p.copy(self.portal.position).add(self.group.position); q.setFromMatrixColumn(self.camera.matrixWorld, 0).multiplyScalar(0.3 * GROW).add(p);
+      p.project(self.camera); q.project(self.camera);
+      const x = (p.x + 1) / 2 * view.w, y = (1 - p.y) / 2 * view.h, r = Math.max(20, Math.abs((q.x - p.x) / 2 * view.w));
+      return { left: x - r, top: y - r, width: r * 2, height: r * 2 };
+    } };
+  }
+  drawFx(dt) {
+    const S = this.fxS; S.t += dt; S.charge += (S.to - S.charge) * Math.min(1, dt * 3); S.spin += S.spinV * dt;
+    if (S.burst >= 0) { S.burst += dt; S.fade = Math.max(0, 1 - Math.max(0, S.burst - 0.5) / 1.1); }
+    this.fx.draw(S.t, S.charge, S.burst, S.spin, S.fade, this.fxDisc);
+    if (S.burst > 1.7) this.stopFx();
+  }
+  stopFx() { if (this.fx) { this.fx.dispose(); this.fx = null; } }
+
   /** How hard the catch is, as the dot on the name card: green is easy, red is hard. */
   recolor() {
     this.odds = R.catchOdds(this.v.rarity, this.rec.lvl, { stone: this.raid ? 'moon' : this.stoneId, treat: this.treat, odds: tuning.odds });
@@ -364,6 +391,8 @@ export class Encounter {
     sun.target.position.copy(p); sun.position.copy(p).add(new THREE.Vector3(-1.6, 3.6, 2.2)); sun.target.updateMatrixWorld();
   }
   update(dt, time) {
+    if (this.aura) this.aura.update(dt, time);
+    if (this.fx) this.drawFx(dt);
     this.clock += dt;
     if (this.kiki) this.keepShadow();
     if (this.state === 'seek') { this.seekUpdate(dt); this.portal.userData.update(dt, time, this.camera); this.stone.visible = false; return; }
@@ -461,29 +490,38 @@ export class Encounter {
       case 'portalOpen':
         this.motion.stop(); this.motion.idling = false; this.portal.position.copy(portalPos); this.portal.userData.target = 1;
         this.sparkles.burst(portalPos, 10, 0x7a00ff, 0.03, 0.35, 0.6);
-        return this.anim(d, (k, dt, t) => { st.position.copy(hover).y += Math.sin(t * 12) * 0.006; st.userData.body.rotation.set(-1.2, t * 5, 0); });
+        this.startFx(); if (!this.vortex) this.vortex = vortexify(this.kiki);
+        return this.anim(d, (k, dt, t) => {
+          st.position.copy(hover).y += Math.sin(t * 12) * 0.006; st.userData.body.rotation.set(-1.2, t * 5, 0);
+          // Kiki lights up from inside and pulses as the portal takes hold of it
+          this.vortex.glow(0.15 + 0.45 * k, t); if (!reduced) this.kiki.scale.setScalar(this.scale * (1 + 0.07 * k * Math.sin(t * 14)));
+        });
       case 'suck': {
         this.portal.userData.boost = 1;
         this.sparkles.implode(portalPos, 0.35, 26, 0x7a00ff, 0.028, d); this.sparkles.implode(portalPos, 0.25, 12, 0x8c59ff, 0.02, d * 0.9);
         // Jumanji: Kiki twists into the swirl like water down a drain, edges smearing into spiral arms, until it's gone
         const start = this.kiki.position.clone(), s0 = this.scale, rot0 = this.kiki.rotation.clone();
+        if (this.aura) this.aura.visible = false; // (into the portal: the aura goes with it)
         if (!this.vortex) this.vortex = vortexify(this.kiki);
         const axis = portalPos.clone().sub(this.camera.position).normalize(), centre = portalPos.clone();
         this.kiki.updateMatrixWorld(true);
+        if (this.fxS) { this.fxS.to = 1; this.fxS.spinV = 5; }
         await this.anim(reduced ? d : d * 1.25, (k, dt, t) => {
           const e = k * k * (3 - 2 * k);
+          this.vortex.glow(0.6 + 0.8 * e, t);
           if (reduced) { this.kiki.scale.setScalar(s0 * (1 - e)); return; }
           this.vortex.set(Math.min(1, e * 1.08), centre, axis, t);
           this.kiki.position.lerpVectors(start, portalPos, e * 0.35); // a little drift towards the eye as it goes
           if (k > 0.85) this.kiki.scale.setScalar(s0 * Math.max(0.0001, 1 - (k - 0.85) / 0.15)); // the last gulp
           st.position.copy(hover).y += Math.sin(t * 20) * 0.004;
         });
-        this.vortex.set(0, centre, axis, 0);
+        this.vortex.set(0, centre, axis, 0); this.vortex.glow(0);
         this.kiki.visible = false; this.kiki.position.copy(start); this.kiki.scale.setScalar(s0); this.kiki.rotation.copy(rot0);
         return;
       }
       case 'seal':
         this.portal.userData.target = 0; this.portal.userData.boost = 0; st.userData.flash(3.5); this.sparkles.implode(hover, 0.12, 14, 0x7a00ff, 0.02, d);
+        if (this.fxS) { this.fxS.burst = 0; this.fxS.spinV = 1; }
         return this.anim(d, () => {});
       case 'drop': {
         const from = st.position.clone(), to = new THREE.Vector3(from.x, -EYE + STONE_R * 0.42, from.z);
@@ -503,7 +541,7 @@ export class Encounter {
         st.visible = false; return;
       case 'popOpen': {
         const sp = st.position.clone().add(new THREE.Vector3(0, 0.12, 0)); this.portal.position.copy(sp); this.portal.userData.open = 0.6; this.portal.userData.target = 0;
-        st.visible = false; this.sparkles.burst(sp, 18, 0x7a00ff, 0.035, 0.8, 0.6); this.kiki.visible = true;
+        st.visible = false; this.sparkles.burst(sp, 18, 0x7a00ff, 0.035, 0.8, 0.6); this.kiki.visible = true; if (this.aura) this.aura.visible = true;
         await this.anim(d, k => { this.kiki.scale.setScalar(this.scale * Math.max(0.0001, easeOutBack(k, 2.4))); this.kiki.position.copy(this.home).y += Math.sin(k * Math.PI) * 0.12; });
         this.kiki.scale.setScalar(this.scale); this.kiki.position.copy(this.home); st.visible = true;
         return;
@@ -606,7 +644,7 @@ export class Encounter {
   }
 
   finish(why) {
-    this.camera.position.y = 0;
+    this.stopFx(); this.camera.position.y = 0;
     this.state = 'done'; this.unbind(); this.scene.remove(this.group); if (this.app.world.sun) { this.app.world.sun.castShadow = false; this.app.world.sun.position.set(-3, 6, 4); this.app.world.sun.target.position.set(0, 0, 0); }
     // free this catch's buffers on the graphics chip (shared shapes are simply sent again next time they're drawn)
     dropShapes(this.group); $('enc-hud').hidden = true; $('hud').hidden = false; $('enc-tap').disabled = false; this.hint(null);

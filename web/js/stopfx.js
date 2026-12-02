@@ -31,7 +31,8 @@ void main(){
   float rim = exp(-pow((r - 1.) * 13., 2.)) * (.25 + 1.7 * uCharge) * (.65 + .35 * sin(a * 12. - uSpin * 3.));
   col += mix(violet, hot, .5 + .5 * sin(a * 6. + uSpin)) * rim;
   // sparkles drifting outwards
-  vec2 g = vec2((a + 3.14159265) * 9. / 6.2831853, r * 6. - uT * (.5 + 1.4 * uCharge)); // (whole cells round the circle) vec2 gi = floor(g); float s = h(gi); vec2 gf = fract(g) - .5;
+  // (whole cells round the circle)
+  vec2 g = vec2((a + 3.14159265) * 9. / 6.2831853, r * 6. - uT * (.5 + 1.4 * uCharge)); vec2 gi = floor(g); float s = h(gi); vec2 gf = fract(g) - .5;
   col += white * smoothstep(.09, 0., length(gf)) * step(.8, s) * (.55 + .45 * sin(uT * 7. + s * 30.)) * smoothstep(3.2, 1.05, r) * uCharge * 1.3;
   // the climax: a flash from the centre, a shockwave racing out, rays
   if (uBurst >= 0.) {
@@ -86,9 +87,10 @@ export function stopClimax(root, disc, { dir = 1, reduced = false, onClimax = ()
   });
 }
 
-/** The shader overlay: a canvas over the whole screen, screen-blended (black adds nothing). */
-function makeFx(root) {
-  const c = document.createElement('canvas'); c.className = 'stop-fx'; root.appendChild(c);
+/** The shader overlay: a canvas over the whole screen, screen-blended (black adds nothing). Also used by the catch
+ *  (encounter.js), centred on the portal. */
+export function makeFx(root, cls = 'stop-fx') {
+  const c = document.createElement('canvas'); c.className = cls; root.appendChild(c);
   const gl = c.getContext('webgl', { alpha: false, antialias: false, premultipliedAlpha: false, powerPreference: 'high-performance' });
   if (!gl) { c.remove(); return null; }
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };

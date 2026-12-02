@@ -1111,7 +1111,7 @@ export function makePortal(size = 1) {
  * all shrinks into the eye. set(suck 0..1, portal centre (world), axis (world, camera → portal), time).
  */
 export function vortexify(obj) {
-  const U = { vxSuck: { value: 0 }, vxC: { value: new THREE.Vector3() }, vxAx: { value: new THREE.Vector3(0, 0, -1) }, vxT: { value: 0 } };
+  const U = { vxSuck: { value: 0 }, vxC: { value: new THREE.Vector3() }, vxAx: { value: new THREE.Vector3(0, 0, -1) }, vxT: { value: 0 }, vxGlow: { value: 0 } };
   const HEAD = `uniform float vxSuck; uniform vec3 vxC; uniform vec3 vxAx; uniform float vxT;
     vec3 vxRot(vec3 p, vec3 ax, float a){ float c = cos(a), s = sin(a); return p*c + cross(ax, p)*s + ax*dot(ax, p)*(1.-c); }
     void main() {`;
@@ -1129,13 +1129,18 @@ export function vortexify(obj) {
     if (!o.isMesh || !o.material || o.userData.noVortex) return;
     const one = src => {
       const m = src.clone(), prev = src.onBeforeCompile, key = src.customProgramCacheKey.bind(src);
-      m.onBeforeCompile = (sh, r) => { prev.call(m, sh, r); Object.assign(sh.uniforms, U); sh.vertexShader = sh.vertexShader.replace('void main() {', HEAD).replace('#include <project_vertex>', BODY); };
+      // (and a glow: ultraviolet light from inside, pulsing, as the portal takes it; owner: "when the Kiki goes in the rune
+      // it needs to glow and pulse")
+      m.onBeforeCompile = (sh, r) => { prev.call(m, sh, r); Object.assign(sh.uniforms, U); sh.vertexShader = sh.vertexShader.replace('void main() {', HEAD).replace('#include <project_vertex>', BODY);
+        sh.fragmentShader = 'uniform float vxGlow; uniform float vxT;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          totalEmissiveRadiance += vec3(.62, .42, 1.) * vxGlow * (.75 + .45 * sin(vxT * 13.)) + vec3(.9, .85, 1.) * vxGlow * vxGlow * .5;`); };
       m.customProgramCacheKey = () => key() + '|vortex'; return m;
     };
     o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
   });
   const inks = []; obj.traverse(o => { if (o.userData.ink) inks.push(o); });
-  return { set(suck, centre, axis, time) { U.vxSuck.value = suck; U.vxC.value.copy(centre); U.vxAx.value.copy(axis).normalize(); U.vxT.value = time; for (const o of inks) o.visible = suck <= 0; } };
+  return { set(suck, centre, axis, time) { U.vxSuck.value = suck; U.vxC.value.copy(centre); U.vxAx.value.copy(axis).normalize(); U.vxT.value = time; for (const o of inks) o.visible = suck <= 0; },
+    glow(v, time) { U.vxGlow.value = v; if (time != null) U.vxT.value = time; } };
 }
 export const easeOutBack = (t, s = 1.70158) => { t = Math.min(1, Math.max(0, t)) - 1; return t * t * ((s + 1) * t + s) + 1; };
 
