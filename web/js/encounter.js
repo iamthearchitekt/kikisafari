@@ -62,6 +62,7 @@ export class Encounter {
     this.kiki = makeKiki(this.v.id, KIKI_H * C.individualSize(this.rec.h, this.v.cm), !!this.rec.sparkle); this.kiki.position.copy(this.home); this.group.add(this.kiki);
     this.kiki.rotation.y = Math.atan2(-this.home.x, -this.home.z);
     this.motion = new KikiMotion(this.kiki, reducedMotion);
+    this.motion.emotes = true; this.motion.next = 0.8; // (it keeps moving while it waits: art.js KikiMotion)
     this.aura = addAura(this.kiki, this.v.element, reducedMotion()); // its element's glow and particles (aura.js)
     this.scale = this.kiki.scale.x;
     if (this.app.arOn) this.kiki.userData.shadow.material.opacity = 0.6; // a darker shadow so Kiki sits on the floor in the camera picture
@@ -474,6 +475,7 @@ export class Encounter {
     if (o.result === 'caught') { this.state = 'reveal'; this.reveal(o, rw, first, steps); return; }
     if (o.result === 'fled') { this.finish('fled'); return; }
     this.settle(); this.kiki.visible = true; this.motion.idling = true;
+    if (o.result === 'missed') { this.motion.play(this.motion.surprised()); this.motion.next = 0.8; } // (startled by the stone whizzing past)
     this.state = 'ready'; this.stone.scale.setScalar(1); this.stone.userData.body.rotation.set(0, 0, 0); this.recolor(); this.stones();
     if (this.raid ? this.raidStones <= 0 : !(app.progress.items[this.stoneId] > 0)) this.outOfStones();
   }

@@ -964,7 +964,7 @@ export class KikiMotion {
     if (this.gen) { const r = this.gen.next(dt); if (r.done) { this.gen = null; this.reset(); } return; }
     if (!this.idling) return;
     this.squash(1 + Math.sin(this.t * 2.2) * 0.015 * this.amp);
-    if ((this.next -= dt) <= 0) { this.play(this.randomIdle()); this.next = 1.6 + Math.random() * 1.8; }
+    if ((this.next -= dt) <= 0) { this.play(this.randomIdle()); this.next = this.emotes ? 0.35 + Math.random() * 0.7 : 1.6 + Math.random() * 1.8; }
   }
   *wait(s) { for (let t = 0; t < s;) t += yield; }
   *hopGen(height, air, crouch, during) {
@@ -974,7 +974,36 @@ export class KikiMotion {
     for (let t = 0; t < 0.22;) { this.squash(1 - 0.22 * this.amp * Math.exp(-3 * t / 0.22) * Math.cos(t / 0.22 * 1.2 * Math.PI * 2)); t += yield; }
     this.squash(1);
   }
-  randomIdle() { return [this.rock, this.tinyHops, this.wave, this.lookAround][Math.floor(Math.random() * 4)].call(this); }
+  randomIdle() {
+    // waiting to be caught, Kikis keep moving (owner: "the Kikis have to emote while they wait to be captured … I mean
+    // like movement"): dodging side to side, lunging at you, jumping, bouncing, twirling — never standing still for long
+    if (this.emotes) {
+      const pool = ['sidestep', 'sidestep', 'lunge', 'bigJump', 'bounce', 'spinJump', 'cheer', 'wiggle', 'tiptoeTwirl', 'lookAround'];
+      return this[pool[Math.floor(Math.random() * pool.length)]]();
+    }
+    return [this.rock, this.tinyHops, this.wave, this.lookAround][Math.floor(Math.random() * 4)].call(this);
+  }
+  /** Arms up, two happy bounces. */
+  *cheer() { for (let i = 0; i < 2; i++) yield* this.hopGen(0.38 * this.amp * this.vary(), 0.36, 0.1, k => { const f = Math.sin(k * Math.PI * 2) * 12; this.armsTo(70 + f, 70 - f); }); }
+  /** A quick dodge to one side (a hop), a moment there, and a hop back. */
+  *sidestep() {
+    const d = this.dir(), w = 0.8 * this.amp;
+    yield* this.hopGen(0.3 * this.amp, 0.28, 0.06, k => { this.k.motion.position.x = d * w * smooth(0, 1, k); this.k.motion.rotation.z = -d * 0.15 * Math.sin(k * Math.PI); });
+    yield* this.wait(0.25 + Math.random() * 0.3);
+    yield* this.hopGen(0.3 * this.amp, 0.28, 0.06, k => { this.k.motion.position.x = d * w * (1 - smooth(0, 1, k)); this.k.motion.rotation.z = d * 0.15 * Math.sin(k * Math.PI); });
+  }
+  /** Crouches, then springs at you, arms out, and hops back. */
+  *lunge() {
+    for (let t = 0; t < 0.22;) { this.squash(1 - 0.22 * this.amp * t / 0.22); t += yield; }
+    yield* this.hopGen(0.55 * this.amp, 0.42, 0.02, k => { this.k.motion.position.z = 0.75 * this.amp * Math.sin(k * Math.PI * 0.5); this.armsTo(15, 15); this.k.motion.rotation.x = 0.25 * Math.sin(k * Math.PI) * this.amp; });
+    yield* this.hopGen(0.3 * this.amp, 0.32, 0.05, k => { this.k.motion.position.z = 0.75 * this.amp * (1 - k); });
+  }
+  /** A big jump, arms flung up. */
+  *bigJump() { yield* this.hopGen(1.4 * this.amp * this.vary(), 0.7, 0.2, k => { const a = 80 * Math.sin(Math.min(1, k * 1.5) * Math.PI / 2); this.armsTo(a, a); }); }
+  /** Springy bouncing on the spot. */
+  *bounce() { const n = 3 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) yield* this.hopGen(0.45 * this.amp * this.vary(), 0.34, 0.08, k => this.armsTo(30 + 30 * Math.sin(k * Math.PI), 30 + 30 * Math.sin(k * Math.PI))); }
+  /** Startled: a quick hop back, arms flung up. */
+  *surprised() { yield* this.hopGen(0.34 * this.amp, 0.26, 0.04, k => { this.armsTo(70, 70); this.k.motion.position.z = -0.25 * Math.sin(k * Math.PI) * this.amp; }); }
   *rock() { const d = 1.6 * this.vary(), a = 7 * this.amp * this.vary() * Math.PI / 180, s = this.dir(); for (let t = 0; t < d;) { this.k.motion.rotation.z = Math.sin(t / d * Math.PI * 4) * Math.sin(t / d * Math.PI) * a * s; t += yield; } }
   *tinyHops() { const n = 2 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) yield* this.hopGen(0.24 * this.amp * this.vary(), 0.32 * this.vary(), 0.12); }
   *wave() {
