@@ -287,7 +287,7 @@ export class WorldView {
     $('sky').hidden = true; $('sky').classList.toggle('night', !!night); $('cam').hidden = on;
     if (on && (!this.ground || this.groundNight !== !!night)) {
       if (this.ground) { this.scene.remove(this.ground); this.ground.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-      this.standIn = meadow({ mood: night ? 'night' : 'day', y: -EYE, grassRadius: 8, treeRing: [20, 32], trees: 12, seed: 7, density: 18 });
+      this.standIn = meadow({ mood: night ? 'night' : 'day', y: -EYE, grassRadius: 8, treeRing: [16, 28], trees: 14, seed: 7, density: 18, forest: 90, softGround: true });
       this.ground = this.standIn.group; this.scene.add(this.ground); this.groundNight = !!night;
     }
     if (this.ground) this.ground.visible = on;

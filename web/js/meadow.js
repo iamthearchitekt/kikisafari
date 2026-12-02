@@ -4,6 +4,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { rng } from './core.js';
 import { realTree, realBush, lawn } from './foliage.js';
+import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 
 const MOODS = {
   day: { top: 0x5eb2ff, horizon: 0xe2f4ff, ground: 0x4f9638, groundDark: 0x2f6a26, cloud: '255,255,255', fog: 0xd8efff, stars: 0, fireflies: 0 },
@@ -16,11 +17,12 @@ function cloudTex(rgb) { // a soft cumulus: overlapping puffs, brighter on top
   for (let i = 0; i < 14; i++) { const cx = 40 + r.next() * 176, cy = 60 + r.next() * 30 - Math.sin((cx - 40) / 176 * Math.PI) * 26, rad = 22 + r.next() * 26, g = x.createRadialGradient(cx, cy - rad * 0.2, 0, cx, cy, rad); g.addColorStop(0, `rgba(${rgb},0.95)`); g.addColorStop(0.6, `rgba(${rgb},0.55)`); g.addColorStop(1, `rgba(${rgb},0)`); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rad, 0, 7); x.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-function groundTex(m) { // painted ground: grass strokes, clover, a few petals
+function groundTex(m, soft = false) { // painted ground: grass strokes, clover, a few petals (soft: no strokes, owner preview #4)
   const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), r = rng(11), base = new THREE.Color(m.ground), dark = new THREE.Color(m.groundDark);
   x.fillStyle = '#' + base.getHexString(); x.fillRect(0, 0, S, S);
   for (let i = 0; i < 26; i++) { const px = r.next() * S, py = r.next() * S, rad = 14 + r.next() * 30, g = x.createRadialGradient(px, py, 0, px, py, rad); g.addColorStop(0, `rgba(${Math.round(dark.r * 255)},${Math.round(dark.g * 255)},${Math.round(dark.b * 255)},0.45)`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(px - rad, py - rad, rad * 2, rad * 2); }
-  for (let i = 0; i < 1400; i++) { const px = r.next() * S, py = r.next() * S, h = 3 + r.next() * 6, k = r.next(); const col = base.clone().lerp(k < 0.5 ? new THREE.Color(0xffffff) : dark, k < 0.5 ? 0.25 : 0.5); x.strokeStyle = '#' + col.getHexString(); x.globalAlpha = 0.6; x.lineWidth = 1.2; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (r.next() - 0.5) * 3, py - h); x.stroke(); }
+  if (!soft) for (let i = 0; i < 1400; i++) { const px = r.next() * S, py = r.next() * S, h = 3 + r.next() * 6, k = r.next(); const col = base.clone().lerp(k < 0.5 ? new THREE.Color(0xffffff) : dark, k < 0.5 ? 0.25 : 0.5); x.strokeStyle = '#' + col.getHexString(); x.globalAlpha = 0.6; x.lineWidth = 1.2; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (r.next() - 0.5) * 3, py - h); x.stroke(); }
+  if (soft) for (let i = 0; i < 900; i++) { const px = r.next() * S, py = r.next() * S, rad = 2 + r.next() * 5, col = base.clone().lerp(dark, 0.15 + r.next() * 0.3); x.globalAlpha = 0.35; x.fillStyle = '#' + col.getHexString(); x.beginPath(); x.arc(px, py, rad, 0, 7); x.fill(); } // (just soft darker dapples, no light streaks)
   x.globalAlpha = 1; const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 /** Wildflowers in one go: stems, petals and centres as three instanced meshes. */
@@ -42,7 +44,7 @@ function flowers(spots, r) {
  * The meadow, centred on (0, y, 0). keepClear: [{ x, z, r }] spots left bare (where Kikis stand). grassRadius: how far
  * the grass carpet reaches. treeRing: [near, far] radius of the trees. Returns { group, fog, update(dt, t) }.
  */
-export function meadow({ mood = 'day', y = 0, keepClear = [], grassRadius = 7, treeRing = [14, 22], trees = 10, seed = 3, density = 9 } = {}) {
+export function meadow({ mood = 'day', y = 0, keepClear = [], grassRadius = 7, treeRing = [14, 22], trees = 10, seed = 3, density = 9, forest = 0, softGround = false } = {}) {
   const M = MOODS[mood] || MOODS.day, r = rng(seed), group = new THREE.Group(); group.position.y = y;
   // sky dome
   const R = 70, sky = new THREE.SphereGeometry(R, 32, 16), sp = sky.attributes.position, sc = [], top = new THREE.Color(M.top), hor = new THREE.Color(M.horizon);
@@ -55,7 +57,7 @@ export function meadow({ mood = 'day', y = 0, keepClear = [], grassRadius = 7, t
   for (let i = 0; i < 7; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: ct, fog: false, depthWrite: false, transparent: true, opacity: mood === 'day' ? 0.9 : 0.35 })); const a = r.next() * Math.PI * 2, d = 45 + r.next() * 15; s.position.set(Math.cos(a) * d, 12 + r.next() * 14, Math.sin(a) * d); s.scale.set(26 + r.next() * 14, 11 + r.next() * 5, 1); group.add(s); clouds.push(s); }
   if (M.stars) { const n = M.stars, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = r.next() * Math.PI * 2, e = 0.08 + r.next() * 1.4; pos[i * 3] = Math.cos(a) * Math.cos(e) * 66; pos[i * 3 + 1] = Math.sin(e) * 66; pos[i * 3 + 2] = Math.sin(a) * Math.cos(e) * 66; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); group.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.35, fog: false, transparent: true, opacity: 0.9 }))); }
   // ground
-  const gt = groundTex(M); gt.repeat.set(24, 24);
+  const gt = groundTex(M, softGround); gt.repeat.set(24, 24);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(80, 48), new THREE.MeshLambertMaterial({ map: gt })); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.005; ground.receiveShadow = true; group.add(ground);
   // grass carpet and wildflowers, leaving the Kikis' spots clear
   const clear = (x, z) => keepClear.some(k => Math.hypot(x - k.x, z - k.z) < k.r);
@@ -75,6 +77,23 @@ export function meadow({ mood = 'day', y = 0, keepClear = [], grassRadius = 7, t
     const { group: t } = realTree({ h: 5 + r.next() * 4, r0: 0.3 + r.next() * 0.15, lean: (r.next() - 0.5) * 0.8, seed: 50 + i, leaves: 0.42, crownWidth: 3.6 + r.next() * 1.4 });
     t.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); t.rotation.y = r.next() * 6.28; group.add(t);
     const b = realBush(0.7 + r.next() * 0.5, r.next() < 0.5 ? [0xff8fc8, 0xfff27a, 0x9fd8ff][i % 3] : null, 80 + i); const a2 = a + Math.PI / trees; b.position.set(Math.cos(a2) * (treeRing[0] - 2), 0, Math.sin(a2) * (treeRing[0] - 2)); group.add(b);
+  }
+  // a forest edge further out (forest: how many tree crowns; owner preview #4): soft rounded crowns in a band all round,
+  // so a catch with AR off has a full tree line behind Kiki, not one lone tree
+  if (forest) {
+    const lobe = (x, yy, z, rr) => { const g = new THREE.IcosahedronGeometry(rr, 2); g.translate(x, yy, z); return g; };
+    const crown = mergeGeometries([lobe(0, 0, 0, 1), lobe(0.62, -0.18, 0.25, 0.72), lobe(-0.58, -0.12, -0.2, 0.74), lobe(0.05, 0.42, -0.35, 0.66), lobe(-0.2, -0.2, 0.62, 0.62)]);
+    const cp = crown.attributes.position, cc = []; for (let i = 0; i < cp.count; i++) { const k = 0.6 + 0.5 * Math.min(1, Math.max(0, (cp.getY(i) + 0.9) / 2)); cc.push(k, k, k); } crown.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3));
+    const dark = mood === 'day' ? [0x2f7a34, 0x5aa83e] : mood === 'night' ? [0x1c3a40, 0x2e5a56] : [0x2a1f52, 0x46357a];
+    const crowns = new THREE.InstancedMesh(crown, new THREE.MeshLambertMaterial({ vertexColors: true }), forest), trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.4, 1, 7), new THREE.MeshLambertMaterial({ color: mood === 'day' ? 0x5a3c24 : 0x2a2030 }), forest);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
+    for (let i = 0; i < forest; i++) {
+      const a = i / forest * Math.PI * 2 + r.next() * 0.12, d = treeRing[1] + 4 + r.next() * 14, k = 2.4 + r.next() * 2.2, x = Math.cos(a) * d, z = Math.sin(a) * d;
+      m.compose(p.set(x, k * 0.9, z), q.identity(), s.set(k * 0.35, k * 1.8, k * 0.35)); trunks.setMatrixAt(i, m);
+      m.compose(p.set(x, k * 2.2, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r.next() * 6), s.set(k * 1.25, k * (1.1 + r.next() * 0.4), k * 1.25)); crowns.setMatrixAt(i, m);
+      crowns.setColorAt(i, col.set(dark[0]).lerp(new THREE.Color(dark[1]), r.next()));
+    }
+    crowns.instanceMatrix.needsUpdate = trunks.instanceMatrix.needsUpdate = true; crowns.instanceColor.needsUpdate = true; group.add(trunks, crowns);
   }
   // fireflies (night and raids)
   let flies = null, base = null;

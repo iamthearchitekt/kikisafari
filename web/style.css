@@ -107,7 +107,7 @@ button { font: inherit; color: inherit; }
 #enc-hud .namecard b { font-family: 'Lilita One'; font-weight: 400; font-size: 22px; }
 #enc-hud .namecard span { font-size: 14px; letter-spacing: 1px; }
 .hint { position: absolute; top: calc(var(--sat) + 116px); left: 50%; transform: translateX(-50%); padding: 10px 18px; font-size: 18px; text-align: center; width: max-content; max-width: 90%; }
-#enc-tap { position: absolute; right: 14px; bottom: calc(var(--sab) + 104px); }
+#enc-tap { position: absolute; right: 14px; bottom: calc(var(--sab) + 196px); } /* (above the stone, which now sits low and large, like a ball in your hand) */
 .item-btn { position: absolute; bottom: calc(var(--sab) + 18px); width: 70px; height: 70px; border-radius: 50%; padding: 0; cursor: pointer; display: grid; place-items: center; }
 .item-btn img { width: 54px; height: 54px; }
 .item-btn b { position: absolute; right: -8px; bottom: -6px; min-width: 28px; height: 26px; border-radius: 13px; background: var(--cream); border: 3px solid var(--navy); font-family: 'Lilita One'; font-weight: 400; font-size: 15px; line-height: 20px; padding: 0 5px; }

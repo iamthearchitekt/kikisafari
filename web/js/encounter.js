@@ -13,11 +13,18 @@ import { EYE } from './world.js';
 import { $, hx, sfx, voice, pop, shake, toast, tuning, reducedMotion, settings, view } from './services.js';
 import { liveStage } from './ui.js';
 
-const HAND = new THREE.Vector3(0, -0.12, -0.46), STONE_R = 0.04;
+// The stone in your hand: almost at the bottom of the screen and close, as if you're holding it out (owner preview #4:
+// "bring the rune stone down to the bottom like they do the Poké Balls, and enlarge it, like it's almost in your hand",
+// "almost all the way at the bottom of the screen and a little bigger"). HAND_Z metres out, HAND_DOWN of the way from
+// the middle of the screen to the bottom edge (worked out from the lens, so it sits in the same place on any phone).
+const HAND_Z = 0.32, HAND_DOWN = 0.84, STONE_R = 0.04;
 // Kiki's height in a catch, metres (a Rare: Commons are smaller, Legendaries bigger). Owner: "make the Kikis appear a
 // little larger overall in the AR world, not super huge but a little bigger" (it was 0.42). What you aim at, and the
 // portal that swallows Kiki, grow with it.
 const KIKI_H = 0.52, GROW = KIKI_H / 0.42;
+// AR off (owner preview #4): crouched down and looking out across the meadow at Kiki, so the tree line and the sky show
+// behind it, instead of looking steeply down at grass. The eye is LOW above the ground (it's EYE with the camera on).
+const LOW = 0.85;
 
 export class Encounter {
   constructor(app, thing, onDone, { starter = false } = {}) {
@@ -48,8 +55,7 @@ export class Encounter {
     let d = f.y < -0.05 ? EYE / -f.y * Math.hypot(f.x, f.z) : 1.6;
     d = Math.max(1.0, Math.min(2.2, d));
     this.home = new THREE.Vector3(Math.sin(h) * d, -EYE, -Math.cos(h) * d);
-    // No motion sensors (stand-in or a computer): tilt the view down to Kiki.
-    if (!o.have || o.locked) o.pitch = -Math.atan2(EYE - 0.25, d) - 0.06; // Kiki a little above the middle, clear of the stone in your hand
+    this.frame(d);
     // (this one's own size varies a little, never enough to look like a bigger kind)
     this.kiki = makeKiki(this.v.id, KIKI_H * C.individualSize(this.rec.h, this.v.cm), !!this.rec.sparkle); this.kiki.position.copy(this.home); this.group.add(this.kiki);
     this.kiki.rotation.y = Math.atan2(-this.home.x, -this.home.z);
@@ -58,6 +64,8 @@ export class Encounter {
     if (this.app.arOn) this.kiki.userData.shadow.material.opacity = 0.6; // a darker shadow so Kiki sits on the floor in the camera picture
     this.portal = makePortal(0.62 * GROW); this.group.add(this.portal);
     this.stone = makeRuneStone(STONE_R, this.stoneId); this.group.add(this.stone);
+    // (owner preview #4: a softer, tighter glow round the stone in your hand; it still flares when thrown and caught)
+    this.stone.userData.glowK = 0.5; this.stone.userData.halo.scale.setScalar(1.22); this.stone.userData.mat.uniforms.shade.value = 1;
     this.recolor();
     this.kiki.scale.setScalar(0.0001);
     if (this.liveAR()) this.seek(); else this.popIn();
@@ -77,6 +85,7 @@ export class Encounter {
   // the view), and only where the camera picture there has texture that can be found again (a real floor, rug or table,
   // not empty air or a blank wall) and the phone is held steady does Kiki pop out onto it. Tapping a spot works too.
   seek() {
+    this.camera.position.y = 0; // (the real phone's height)
     this.state = 'seek'; this.kiki.visible = false; this.seekT = 0; this.spotsHere = null; this.steadyT = 0; this.seekQ = this.camera.quaternion.clone();
     if (!this.reticle) {
       const g = new THREE.Group(), ringM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthTest: false, side: THREE.DoubleSide });
@@ -183,8 +192,15 @@ export class Encounter {
     if (this.state === 'seek') { this.state = 'ready'; this.reticle.visible = false; this.popIn(); }
     this.surfaceN = 0; this.app.world.vlock.clearSurface();
     const o = this.app.world.orient, h = o.rawHeading(this.camera.quaternion) * Math.PI / 180, d = 1.6;
-    if (!o.have || o.locked) o.pitch = -Math.atan2(EYE - 0.25, d) - 0.06; // Kiki a little above the middle, clear of the stone in your hand
+    this.frame(d);
     this.home = new THREE.Vector3(Math.sin(h) * d, -EYE, -Math.cos(h) * d); this.kiki.position.copy(this.home);
+  }
+  /** AR off (no camera picture to line up with): crouch and look out at Kiki, d metres away, with the meadow's tree line
+   *  and sky behind it. With the camera on, the eye is where the phone really is. */
+  frame(d) {
+    const o = this.app.world.orient;
+    if (!o.have || o.locked) { this.camera.position.y = LOW - EYE; o.pitch = -Math.atan2(LOW - 0.3, d) - 0.03; } // (Kiki just above the middle, clear of the stone)
+    else this.camera.position.y = 0;
   }
   /** How hard the catch is, as the dot on the name card: green is easy, red is hard. */
   recolor() {
@@ -238,7 +254,7 @@ export class Encounter {
     if (!R.useItem(this.app.progress, id)) return;
     this.app.save(); this.treat = id; this.stones(); this.state = 'feeding'; hx.light(); sfx('throw', 0.35); this.app.did && this.app.did({ type: 'feed' });
     const tr = makeTreat(id, 0.05); this.group.add(tr);
-    const from = this.camera.localToWorld(HAND.clone()), to = this.center.add(new THREE.Vector3(0, 0.03, 0));
+    const from = this.camera.localToWorld(this.hand()), to = this.center.add(new THREE.Vector3(0, 0.03, 0));
     this.anim(0.6, k => { tr.position.lerpVectors(from, to, k).y += Math.sin(k * Math.PI) * 0.15; tr.rotation.y = k * 8; }).then(() => {
       this.group.remove(tr); this.sparkles.burst(to, 10, id === 'honey' ? 0xffa200 : 0xffcf2e, 0.03, 0.4, 0.6); sfx('pickup', 0.4); hx.medium();
       this.motion.play(this.motion.tinyHops());
@@ -293,7 +309,9 @@ export class Encounter {
     $('enc-tray').hidden = true; $('enc-treat').hidden = true;
   }
 
-  stoneScreen() { const p = this.camera.localToWorld(HAND.clone()).project(this.camera); return new THREE.Vector2((p.x + 1) / 2 * view.w, (1 - p.y) / 2 * view.h); }
+  /** Where the stone in your hand is, in front of the camera. */
+  hand() { return new THREE.Vector3(0, -Math.tan(this.camera.fov * Math.PI / 360) * HAND_DOWN * HAND_Z, -HAND_Z); }
+  stoneScreen() { const p = this.camera.localToWorld(this.hand()).project(this.camera); return new THREE.Vector2((p.x + 1) / 2 * view.w, (1 - p.y) / 2 * view.h); }
 
   release(x, y) {
     const now = performance.now() / 1000; let first = this.samples[0];
@@ -360,16 +378,21 @@ export class Encounter {
     if (this.state === 'ready' || this.state === 'drag' || this.state === 'fly') {
       this.kiki.rotation.y = Math.atan2(-this.kiki.position.x, -this.kiki.position.z);
     }
+    // (while it's in your hand, the stone is drawn over everything: grass blades in the distance never cut across it)
+    const held = this.state === 'ready' || this.state === 'out' || this.state === 'drag';
+    // (only the stone itself: its glow stays behind it)
+    // (depth test kept on, so it still records its depth and its glow stays behind it; it just always passes)
+    if (held !== this.stoneHeld) { this.stoneHeld = held; const m = this.stone.userData.mat; m.depthFunc = held ? THREE.AlwaysDepth : THREE.LessEqualDepth; this.stone.traverse(o => { if (o.material === m) o.renderOrder = held ? 30 : 0; }); }
     if (this.state === 'ready' || this.state === 'out') {
       this.stone.visible = this.state === 'ready';
-      this.stone.position.copy(this.camera.localToWorld(HAND.clone()));
+      this.stone.position.copy(this.camera.localToWorld(this.hand()));
       this.stone.quaternion.copy(this.camera.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.05, 0, 0)));
       this.stone.userData.body.rotation.set(0, time * 0.7, 0);
       $('enc-tap').disabled = this.state !== 'ready';
     } else if (this.state === 'drag' && this.dragPos) {
       const ndc = new THREE.Vector3(this.dragPos[0] / view.w * 2 - 1, -(this.dragPos[1] / view.h) * 2 + 1, 0.5).unproject(this.camera);
       const dir = ndc.sub(this.camera.position).normalize(), fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
-      this.stone.position.copy(this.camera.position).addScaledVector(dir, 0.46 / Math.max(0.3, dir.dot(fwd)));
+      this.stone.position.copy(this.camera.position).addScaledVector(dir, HAND_Z / Math.max(0.3, dir.dot(fwd)));
       this.stone.userData.body.rotation.y = time * (this.spinning ? 16 : 0.7);
     } else if (this.state === 'fly') {
       this.flight += dt;
@@ -580,6 +603,7 @@ export class Encounter {
   }
 
   finish(why) {
+    this.camera.position.y = 0;
     this.state = 'done'; this.unbind(); this.scene.remove(this.group); if (this.app.world.sun) { this.app.world.sun.castShadow = false; this.app.world.sun.position.set(-3, 6, 4); this.app.world.sun.target.position.set(0, 0, 0); }
     // free this catch's buffers on the graphics chip (shared shapes are simply sent again next time they're drawn)
     dropShapes(this.group); $('enc-hud').hidden = true; $('hud').hidden = false; $('enc-tap').disabled = false; this.hint(null);

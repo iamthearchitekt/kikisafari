@@ -993,7 +993,7 @@ export class KikiMotion {
 // ---------- Rune Stone, standing stones, portal, beams, sparkles ----------
 const runeVS = `uniform float rad; varying vec3 op; varying vec3 on; varying vec3 wn; varying vec3 vd;
   void main(){ op = position / rad; on = normal; vec4 w = modelMatrix*vec4(position,1.); wn = normalize(mat3(modelMatrix)*normal); vd = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix*viewMatrix*w; }`;
-const runeFS = `uniform float glow, axisZ; uniform vec3 cA, cB, cC, cG; varying vec3 op; varying vec3 on; varying vec3 wn; varying vec3 vd;
+const runeFS = `uniform float glow, axisZ, shade; uniform vec3 cA, cB, cC, cG; varying vec3 op; varying vec3 on; varying vec3 wn; varying vec3 vd;
   float hsh(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7)))*43758.5453); }
   float sd(vec2 p, float m){ float rho = length(p); float ang = atan(p.y, p.x*m); if (ang < 0.) ang += 6.2831853;
     float maxT = 2.5*6.2831853; float b = .78/maxT; float k0 = floor((rho/b - ang)/6.2831853); float best = 10.;
@@ -1004,9 +1004,15 @@ const runeFS = `uniform float glow, axisZ; uniform vec3 cA, cB, cC, cG; varying 
     float fn = mix(on.y, on.z, axisZ); float face = smoothstep(.35,.6,abs(fn)); float m = fn >= 0. ? 1. : -1.;
     float d = sd(mix(op.xz, op.xy, axisZ), m); float carve = face*(1.-smoothstep(.06*.7,.06,d));
     col = mix(col, cC, carve);
-    vec3 L = normalize(vec3(-.4,.8,.6)); float diff = .5 + .5*max(0., dot(normalize(wn), L));
-    float rim = pow(1.-clamp(dot(normalize(wn), normalize(vd)),0.,1.),3.);
-    gl_FragColor = vec4(col*diff + cG*carve*glow + cB*rim*.15, 1.);
+    vec3 N = normalize(wn), V = normalize(vd), L = normalize(vec3(-.4,.8,.6)); float diff = .5 + .5*max(0., dot(N, L));
+    float rim = pow(1.-clamp(dot(N, V),0.,1.),3.);
+    // shade: real light and shadow for the stone in your hand (owner: "the stone reads flat"): a key light from up and
+    // to the left of the view, a dark shadow side, darker edges and a glossy highlight
+    vec3 Lv = normalize((vec4(-.55, .75, .45, 0.) * viewMatrix).xyz), Hh = normalize(Lv + V);
+    float lam = clamp((dot(N, Lv) + .2) / 1.2, 0., 1.), spec = pow(max(0., dot(N, Hh)), 46.) * .7;
+    diff = mix(diff, .16 + 1.05 * lam, shade);
+    col *= 1. - shade * .42 * pow(1. - clamp(dot(N, V), 0., 1.), 1.6);
+    gl_FragColor = vec4(col*diff + cG*carve*glow + cB*rim*.15*(1. - shade*.6) + vec3(.95, .92, 1.) * spec * shade * (1. - carve * .6), 1.);
   }`;
 /** Stone tiers (Phase 1): body, specks, carving and glow colours. */
 export const STONE_LOOK = {
@@ -1016,7 +1022,7 @@ export const STONE_LOOK = {
 };
 export function runeMaterial(axisZ, radius, tier = 'rune') {
   const L = STONE_LOOK[tier] || STONE_LOOK.rune, v3 = a => new THREE.Vector3(...a), gc = C(L.g);
-  return new THREE.ShaderMaterial({ uniforms: { glow: { value: 1.3 }, axisZ: { value: axisZ }, rad: { value: radius }, cA: { value: v3(L.a) }, cB: { value: v3(L.b) }, cC: { value: v3(L.c) }, cG: { value: new THREE.Vector3(gc.r, gc.g, gc.b) } }, vertexShader: runeVS, fragmentShader: runeFS });
+  return new THREE.ShaderMaterial({ uniforms: { glow: { value: 1.3 }, shade: { value: 0 }, axisZ: { value: axisZ }, rad: { value: radius }, cA: { value: v3(L.a) }, cB: { value: v3(L.b) }, cC: { value: v3(L.c) }, cG: { value: new THREE.Vector3(gc.r, gc.g, gc.b) } }, vertexShader: runeVS, fragmentShader: runeFS });
 }
 /** The Rune Stone (owner's call): a slate river stone with Kiki's spiral carved into both faces, glowing UV purple. */
 export function makeRuneStone(radius = 0.04, tier = 'rune') {
@@ -1025,13 +1031,13 @@ export function makeRuneStone(radius = 0.04, tier = 'rune') {
   const mat = runeMaterial(0, radius, tier);
   body.add(new THREE.Mesh(geo, mat));
   const halo = glowShell(geo, 1.1, 1.6, (STONE_LOOK[tier] || STONE_LOOK.rune).g); halo.scale.setScalar(1.45); body.add(halo);
-  g.userData = { body, mat, halo, boost: 0, tier };
+  g.userData = { body, mat, halo, boost: 0, tier, glowK: 1 }; // (glowK: how strong the halo is; the stone in your hand is softer)
   g.userData.flash = (a = 2.5) => { g.userData.boost = Math.max(g.userData.boost, a); };
   g.userData.update = (dt, time) => {
     g.userData.boost = Math.max(0, g.userData.boost - dt * 4);
     const beat = 0.5 + 0.5 * Math.sin(time * Math.PI * 2 * 70 / 60);
     mat.uniforms.glow.value = 1.0 + 0.4 * beat + g.userData.boost;
-    halo.userData.setIntensity(0.9 + 0.3 * beat + g.userData.boost * 0.5);
+    halo.userData.setIntensity((0.9 + 0.3 * beat) * g.userData.glowK + g.userData.boost * 0.5);
   };
   return g;
 }

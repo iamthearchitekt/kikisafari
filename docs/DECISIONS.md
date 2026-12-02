@@ -797,3 +797,14 @@ pushed.)
   speckle), water a lighter one and the open land a very light one; streets and paths stay clean. The map stays flat.
 - Map range circle (approved: "do it"): the hard, solid white band round you is a thinner line that fades out softly
   at both edges; the reach is the same 40 m.
+- Catch screen with AR off (approved: "push", after "looks good but I hate the white streaks on the grass texture …
+  bring the rune stone down to the bottom like they do the Poké Balls, and enlarge it", "the stone reads flat", "make
+  the stone almost all the way at the bottom of the screen and a little bigger", "no three quarter view"): the view is
+  crouched (eye 0.85 m up instead of 1.4 m) and looks out across the meadow, so Kiki stands mid-screen with a forest
+  edge and sky behind it (a band of soft tree crowns beyond the meadow's trees); the meadow ground has no light
+  streaks (plain soft green with darker dapples; battles keep their ground). The stone in your hand sits almost at the
+  bottom edge, larger, between the stone and treat buttons (placed from the lens, so it's in the same spot on any
+  phone); same face-on angle as before, but lit (a lit side, a shadow side, darker edges, a small highlight) so it
+  reads as a rounded stone; its glow is smaller and softer (it still flares when thrown); it's drawn over the grass
+  while in your hand. "Tap to throw" moved up above it. AR on is unchanged apart from the stone in your hand.
+- Rule from the owner: "don't take extra creative licensing ever, unless I tell you." Only what was asked is changed.
