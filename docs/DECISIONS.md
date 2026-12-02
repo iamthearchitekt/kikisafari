@@ -882,3 +882,7 @@ Owner asked for a Rune Circle at a set place for a group to test together. Circl
 every player within range sees, with keepers, battles and raids like any other (the server takes any circle id). A
 map-data circle within 60 m of a fixed one gives way to it. The first: "Oregon Avenue Rune Circle", placed on the
 owner's map pin (matched against the building outline in the map data). Test added.
+- Reach (owner, on site: "the stone circle and supply stop are too far from my current location"): a fixed circle comes
+  with its own "Circle Supply Stop" 14 m away, and both can be used from 110 m (FIXED_REACH) rather than the usual 40 m,
+  so they work from anywhere in a big building and through the drift of a phone's location indoors. Everything else
+  keeps 40 m.
