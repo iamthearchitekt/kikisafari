@@ -649,11 +649,13 @@ export class Encounter {
       if (bloom) await bloom.full; // (the rarity stamp lands as the light clears)
       await sleep(bloom ? 600 : 350);
       for (const s of steps.slice(steps.findIndex(x => x.kind === 'stamp'))) {
-        hx.play(s.haptic); if (s.sfx) sfx(s.sfx, 0.55); if (s.voice) voice(s.voice, s.voiceChance);
+        const cue = () => { hx.play(s.haptic); if (s.sfx) sfx(s.sfx, 0.55); if (s.voice) voice(s.voice, s.voiceChance); };
+        if (s.kind !== 'stamp') cue(); // (the stamp's own sound plays when the rarity lands, below)
         if (s.kind === 'stamp') {
-          const stp = q('.stamp'); stp.textContent = s.text; requestAnimationFrame(() => requestAnimationFrame(() => stp.classList.add('in')));
-          await sleep(280); show(q('.vname')); show(q('.vsub'));
-          await sleep(220);
+          // top to bottom: the name, then the rarity stamps in under it (with its sound), then Power
+          show(q('.vname')); await sleep(280);
+          cue(); const stp = q('.stamp'); stp.textContent = s.text; requestAnimationFrame(() => requestAnimationFrame(() => stp.classList.add('in')));
+          await sleep(220); show(q('.vsub'));
         } else if (s.kind === 'dropIn') {
           k.visible = true; const t0 = performance.now();
           await new Promise(res => { const f = () => { const kk = Math.min(1, (performance.now() - t0) / (s.dur * 700)); k.position.y = 1.6 * (1 - kk * kk); if (kk < 1) requestAnimationFrame(f); else res(); }; f(); });
