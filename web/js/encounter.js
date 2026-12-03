@@ -232,6 +232,21 @@ export class Encounter {
     if (S.burst > 1.7) this.stopFx();
   }
   stopFx() { if (this.fx) { this.fx.dispose(); this.fx = null; } }
+  // Caught: a purple light swells out of the bursting stone until it fills the screen; the caught screen is put in behind
+  // it, and the light fades away to show it settling into place (owner: "make the transition from the capture to the
+  // captured Kiki display not so jarring" ... "make it a purple light"). It is drawn by the page, not the 3D scene, so it
+  // stays smooth on a busy phone. bloom.full resolves once the light covers the whole screen.
+  bloomFrom(obj, ms) {
+    const W = innerWidth, H = innerHeight, p = obj.getWorldPosition(new THREE.Vector3()).project(this.camera);
+    const x = Math.min(W, Math.max(0, (p.x + 1) / 2 * W)), y = Math.min(H, Math.max(0, (1 - p.y) / 2 * H)), R = Math.hypot(W, H) * 1.8;
+    const b = document.createElement('div'); b.className = 'catch-bloom'; $('overlay').appendChild(b);
+    // (a hot lavender core, then deep purple out to the edge: solid out to 60% of the way, so at full size it covers the
+    // screen wherever the stone was)
+    const draw = r => { b.style.background = `radial-gradient(circle ${r}px at ${x}px ${y}px, #f1e2ff 0, #c38bff ${r * 0.05}px, #9d4dff ${r * 0.2}px, #8a3dff ${r * 0.6}px, rgba(122,44,240,.5) ${r * 0.8}px, rgba(122,44,240,0) ${r}px)`; };
+    if (reducedMotion()) { draw(R); b.full = b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, fill: 'forwards' }).finished; }
+    else { const t0 = performance.now(); b.full = new Promise(res => { const f = () => { const k = Math.min(1, (performance.now() - t0) / ms); draw(R * (0.03 + 0.97 * k * k * k)); if (k < 1) requestAnimationFrame(f); else res(); }; f(); }); }
+    this.bloom = b;
+  }
 
   /** How hard the catch is, as the dot on the name card: green is easy, red is hard. */
   recolor() {
@@ -546,6 +561,7 @@ export class Encounter {
       }
       case 'burst':
         // caught: the rune flares, two ripples race out, and the stone bursts in a shower of light
+        this.bloomFrom(st, d * 1000);
         st.userData.flash(6); this.sparkles.burst(st.position.clone().setY(st.position.y + 0.03), 30, 0x7a00ff, 0.04, 0.9, 0.8); this.sparkles.burst(st.position.clone(), 16, 0xffd966, 0.03, 0.7, 0.7);
         this.sparkles.burst(st.position.clone().setY(st.position.y + 0.05), 24, 0xffffff, 0.03, 1.2, 0.6);
         if (this.rg) { this.rg.userData.pulse(this.now); setTimeout(() => this.rg && this.rg.userData.pulse(this.now), 140); }
@@ -585,20 +601,27 @@ export class Encounter {
 
   // ---------- the reveal ----------
   reveal(o, rw, first, steps) {
-    // A stacked layout (top: rarity, name, Power; middle: Kiki; bottom: rewards, button). Every slot is there from the
+    // A stacked layout (top: name, rarity, Power; middle: Kiki; bottom: rewards, button). Every slot is there from the
     // start (hidden until its moment), so nothing jumps or overlaps as the reveal plays out.
     const el = document.createElement('div'); el.className = 'reveal';
+    const bloom = this.bloom; this.bloom = null; // (the purple light from the stone, if it is still up: see bloomFrom)
     if (!Encounter.cosmicUrl) Encounter.cosmicUrl = cosmicCanvas(512).toDataURL();
     const sub = `POWER ${R.power(this.rec)}${this.rec.size ? ' · ' + this.rec.size : ''}${this.rec.sparkle ? ' · SPARKLE' : ''}`;
-    el.innerHTML = `<img class="cosmic" src="${Encounter.cosmicUrl}" alt=""><div class="flash"></div>
-      <div class="rv-top"><div class="stamp" style="color:${C.RARITY[this.v.rarity].main}"></div>
-        <div class="vname hide"><span class="nm">${this.rec.sparkle ? '✦ ' : ''}${this.v.name}</span>${first ? '<span class="new sticker">NEW!</span>' : ''}</div>
+    el.innerHTML = `<img class="cosmic" src="${Encounter.cosmicUrl}" alt="">${bloom ? '' : '<div class="flash"></div>'}
+      <div class="rv-top"><div class="vname hide"><span class="nm">${this.rec.sparkle ? '✦ ' : ''}${this.v.name}</span>${first ? '<span class="new sticker">NEW!</span>' : ''}</div>
+        <div class="stamp" style="color:${C.RARITY[this.v.rarity].main}"></div>
         <div class="vsub hide">${sub}</div></div>
       <div class="rv-space"></div><div class="kiki"></div>
       <div class="rv-bottom"><div class="sticker reward hide">${rw.xp.map(([label, amount]) => `<div class="ln">${label} <span>+${amount}</span></div>`).join('')}<div class="tot">+0 XP</div>
         <div class="extra"><span>+${rw.sprouts} Sprouts</span><span>+${rw.fluff} ${R.fluffName(rw.family)}</span></div></div>
         <button type="button" class="pill play keep hide">Keep playing</button></div>`;
-    $('overlay').appendChild(el); $('enc-hud').hidden = true;
+    if (bloom) $('overlay').insertBefore(el, bloom); else $('overlay').appendChild(el);
+    $('enc-hud').hidden = true;
+    // once the light fills the screen: it fades away, and the cosmic spiral behind it settles back into place
+    if (bloom) bloom.full.then(() => {
+      if (!reducedMotion()) el.querySelector('.cosmic').animate([{ scale: '1.15' }, { scale: '1' }], { duration: 1300, easing: 'cubic-bezier(.2,.7,.3,1)' });
+      bloom.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 800, delay: 100, easing: 'ease-out', fill: 'forwards' }).finished.then(() => bloom.remove());
+    });
     const q = sel => el.querySelector(sel), show = n => n.classList.remove('hide');
     // Kiki on the cosmic spiral, on the shared screen stage.
     let k, motion;
@@ -623,7 +646,8 @@ export class Encounter {
     });
     const sleep = ms => new Promise(res => setTimeout(res, ms));
     (async () => {
-      await sleep(350);
+      if (bloom) await bloom.full; // (the rarity stamp lands as the light clears)
+      await sleep(bloom ? 600 : 350);
       for (const s of steps.slice(steps.findIndex(x => x.kind === 'stamp'))) {
         hx.play(s.haptic); if (s.sfx) sfx(s.sfx, 0.55); if (s.voice) voice(s.voice, s.voiceChance);
         if (s.kind === 'stamp') {
