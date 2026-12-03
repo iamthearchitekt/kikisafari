@@ -114,7 +114,7 @@ export function revealSteps(o, rarity, reduced) {
   const s = [];
   if (o.result === 'missed') return [{ kind: 'bounce', dur: 0.5, haptic: 'light', sfx: 'bounce' }, { kind: 'fizzle', dur: 0.5, sfx: 'fizzle' }];
   const wob = reduced ? 0.45 : 0.8;
-  s.push({ kind: 'hit', dur: 0.25, haptic: 'medium', sfx: 'hit' });
+  s.push({ kind: 'hit', dur: 0.25, haptic: 'medium', sfx: 'bonk' }); // (owner: "a little bonk noise of the rune stone hitting the Kiki")
   s.push({ kind: 'portalOpen', dur: reduced ? 0.3 : 0.45, sfx: 'portal' });
   s.push({ kind: 'suck', dur: reduced ? 0.5 : 0.8, haptic: 'light', sfx: 'suck' });
   s.push({ kind: 'seal', dur: 0.35, haptic: 'medium', sfx: 'seal' });

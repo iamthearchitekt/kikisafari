@@ -74,11 +74,17 @@ const NOTES = {
   stamp: [['noise', 0, 0, .04, .5], ['square', 160, 110, .12, .8]], count: [['square', 2000, 2000, .015, .3]], breakout: [['square', 700, 300, .22, .6]],
   rise: [['triangle', 180, 260, .6, .5], ['triangle', 260, 520, 1.2, .55], ['triangle', 520, 900, 1.6, .6]], // the stone winding up
   climax: [['noise', 0, 0, .05, .5], ['triangle', 523, 523, .06, .7], ['triangle', 784, 784, .06, .7], ['triangle', 1047, 1047, .06, .7], ['triangle', 1568, 1568, .07, .7], ['square', 2093, 2093, .4, .45]],
-  // a magic music-box run up the scale, each note ringing on under the next, and a shimmer at the top: as the purple
-  // light washes over the screen between the catch and the caught screen (owner: "one extra whimsical sfx between the
-  // capture and the Kiki reveal"). (A note's sixth number, when there is one: seconds until the next note starts.)
-  whimsy: [['sine', 1047, 1058, .5, .55, .05], ['sine', 1175, 1187, .5, .55, .05], ['sine', 1319, 1332, .5, .55, .05], ['sine', 1568, 1584, .5, .5, .05],
-    ['sine', 1760, 1778, .5, .5, .05], ['sine', 2093, 2114, .55, .45, .05], ['sine', 2349, 2372, .6, .4, .05], ['sine', 2637, 2663, .7, .35, .07], ['triangle', 2093, 2093, 1.1, .3]],
+  // the twinkle as the purple light washes over the screen between the catch and the caught screen (owner: "one extra
+  // whimsical sfx between the capture and the Kiki reveal", then "too loud, and it kind of sucks": picked option A of
+  // three, "but invert it, make it go up"): four soft fairy tings rising, each ringing on under the next. (A note's sixth
+  // number, when there is one: seconds until the next note starts; 0 plays it with the next.)
+  whimsy: [['sine', 1319, 1330, .7, .35, .11], ['sine', 1760, 1775, .7, .35, .11], ['sine', 2093, 2110, .7, .35, .11], ['sine', 2637, 2660, 1, .35]],
+  // the Rune Stone hitting Kiki (owner: "a little bonk noise"; picked: a soft low thump and a rubbery boink, together)
+  bonk: [['sine', 98, 58, .17, 1.2, 0], ['noise', 300, 120, .05, .3, 0], ['sine', 950, 280, .13, 1], ['sine', 280, 380, .06, .6]],
+  // winning a battle (owner: "a tiny little victory sound, like after he gets the flag with a special bonus"): a tiny
+  // chiptune fanfare of our own, and a bonus sparkle
+  win: [['square', 392, 392, .09, .5], ['square', 523, 523, .09, .5], ['square', 659, 659, .09, .5], ['square', 784, 784, .18, .55], ['square', 659, 659, .09, .5], ['square', 784, 784, .36, .6],
+    ['triangle', 2093, 2093, .06, .5], ['triangle', 2637, 2637, .06, .5], ['triangle', 3136, 3136, .06, .5], ['triangle', 4186, 4186, .35, .45]],
   bounce: [['triangle', 320, 190, .09, 1]], fizzle: [['noise', 0, 0, .3, .35]], pickup: [['square', 784, 784, .05, .5], ['square', 1175, 1175, .05, .5], ['square', 1568, 1568, .1, .5]],
 };
 export function sfx(name, vol = 0.5, pitch = 1) {
@@ -89,7 +95,9 @@ export function sfx(name, vol = 0.5, pitch = 1) {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * vol * 0.3, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
     if (wave === 'noise') {
       const b = ac.createBuffer(1, Math.ceil(ac.sampleRate * dur), ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      const s = ac.createBufferSource(); s.buffer = b; s.connect(g); s.start(t);
+      const s = ac.createBufferSource(); s.buffer = b; s.start(t);
+      // (with a pitch, noise goes through a low-pass from f0 to f1: a thump or a crunch, not a hiss)
+      if (f0 > 0) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.8; f.frequency.setValueAtTime(f0 * pitch, t); f.frequency.linearRampToValueAtTime(f1 * pitch, t + dur); s.connect(f); f.connect(g); } else s.connect(g);
     } else {
       const o = ac.createOscillator(); o.type = wave; o.frequency.setValueAtTime(f0 * pitch, t); o.frequency.linearRampToValueAtTime(f1 * pitch, t + dur); o.connect(g); o.start(t); o.stop(t + dur + 0.02);
     }
