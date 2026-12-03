@@ -909,3 +909,30 @@ agreed ("sounds great"), shown as pictures, then "push it".
   camera-facing sprite, and the ground in front of Kiki sliced it off in a straight line at its feet. It's now a sheet
   turned to the camera each frame that fades out as it nears the ground (by its height in the world), so there's no
   edge from any angle, in catches and battles.
+
+## 53. Catch to caught screen, map spacing, catch distance, first-catch tip (owner)
+
+- Caught screen (owner: "make the transition from the capture to the captured Kiki display with stats not so jarring",
+  "make it a purple light"): it used to cut straight from the scene to a flat purple frame. Now a purple light (a hot
+  lavender heart, deep purple out to the edge) swells out of the bursting stone until it fills the screen; the caught
+  screen is put in behind it, the light fades away and the cosmic spiral settles back into place (encounter.js
+  bloomFrom, drawn by the page so it stays smooth on a busy phone). Owner: "the name of the Kiki should be the size of
+  COMMON and vice versa", "COMMON should be below the name", "get rid of the angle on RARE or COMMON": the name is the
+  big line on top, the rarity under it (level, not tilted) at the name's old size, then Power; they come in in that
+  order (the rarity's stamp sound plays as it lands).
+- Map (owner: "Kikis are overlapping far too often on the map"): every Kiki is moved onto the nearest street or path,
+  so Kikis from the same block piled up on one stretch of street, often on the very same spot. Now (core.js
+  spaceKikis), oldest first, a Kiki too close (under 18 m: a map Kiki is about 10 m tall with a 15 m glow, seen at a
+  slant) to one already placed slides along its street to the nearest free spot within 40 m, or isn't shown until
+  there's room. A Kiki keeps its spot for the session (it never hops), and a caught one still counts, so catching never
+  moves its neighbours. The visitor (always within reach) tries other spots just as close, and if all are taken stays
+  as far from the others as it can. Measured over 12 hours at four places: close pairs went from 3–5 at any moment to
+  almost none, with the same number of Kikis.
+- Catch distance (owner: "the Kikis are a little too close to the camera now that they are a bit bigger"): with AR off
+  Kiki stands 1.8 m away (was 1.6; 1.2–2.4 m when put where you look, was 1.0–2.2), the same size. With the camera on,
+  the ring Kiki appears on comes no closer than 0.9 m (was 0.55); too close, and the hint asks you to point (or tap)
+  further out.
+- First-catch tip (owner: "remove the prompt 'flick the stone at the Kiki', have it flash the first time a person plays
+  then fade it out"): "Flick the stone at Kiki!" shows only while you've never thrown a stone: once Kiki is there to
+  throw at, it pops in, flashes twice, holds and fades out by itself (or goes at once when you throw). The direction
+  hints ("Kiki is to your left") and "Out of stones" are unchanged.
