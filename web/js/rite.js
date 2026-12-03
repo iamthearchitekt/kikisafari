@@ -60,14 +60,35 @@ export function spiralRite(app, circle, onDone) {
   }
 
   // the classic spiral glowing in the middle of the rune (owner: "it still needs the classic spiral glowing in the
-  // middle"): the Rite's old spiral, two and a half turns, as light: a soft violet glow, the UV line and a pale core,
-  // swelling with the beat and as bright as the rune
-  function spiralPath(cx, cy, R) {
-    g.beginPath(); for (let i = 0; i <= 160; i++) { const t = i / 160, a = t * 2.5 * Math.PI * 2, r = R * (0.08 + 0.92 * t); i ? g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r) : g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
-  }
+  // middle", then "the spiral reads crudely, refine it"): the Rite's old spiral, two and a half turns, drawn as a fine
+  // ribbon of light that starts as a thread at the centre and widens as it winds out, both ends fading softly: a wide
+  // soft glow, a softer one, the violet line and a thin bright core. Built once (shapes and colours by distance from the
+  // centre); each frame it swells with the beat and is as bright as the rune.
+  const SPIRAL = (() => {
+    const cx = 360, cy = 360, R = 165, N = 260, pt = t => { const a = t * 2.5 * Math.PI * 2, r = R * (0.06 + 0.94 * t); return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
+    const ribbon = W => {
+      const L = [], Rt = [];
+      for (let i = 0; i <= N; i++) {
+        const t = i / N, [x, y] = pt(t), [x1, y1] = pt(Math.min(1, t + 1e-3)), [x0, y0] = pt(Math.max(0, t - 1e-3)), dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1;
+        const w = W * (0.12 + 0.88 * Math.pow(t, 0.7)) / 2, nx = -dy / l * w, ny = dx / l * w; L.push([x + nx, y + ny]); Rt.push([x - nx, y - ny]);
+      }
+      const p = new Path2D(); L.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y)); for (let i = Rt.length - 1; i >= 0; i--) p.lineTo(...Rt[i]);
+      // a round tip at the outer end
+      const [ex, ey] = pt(1), [ax, ay] = L[N], ang = Math.atan2(ay - ey, ax - ex); p.moveTo(ax, ay); p.arc(ex, ey, Math.hypot(ax - ex, ay - ey), ang, ang + Math.PI, true); p.closePath(); return p;
+    };
+    // colour by distance from the centre (the spiral's radius grows steadily along it): fades in at the centre, out at the end
+    const shade = stops => { const gr = g.createRadialGradient(cx, cy, 0, cx, cy, R * 1.08); for (const [o, c] of stops) gr.addColorStop(o, c); return gr; };
+    return [
+      [ribbon(72), shade([[0, 'rgba(110,20,255,0)'], [0.2, 'rgba(110,20,255,.12)'], [0.88, 'rgba(110,20,255,.18)'], [1, 'rgba(110,20,255,0)']])],
+      [ribbon(38), shade([[0, 'rgba(130,50,255,0)'], [0.15, 'rgba(130,50,255,.28)'], [0.88, 'rgba(130,50,255,.36)'], [1, 'rgba(130,50,255,0)']])],
+      [ribbon(18), shade([[0, 'rgba(150,80,255,0)'], [0.1, 'rgba(150,80,255,.9)'], [0.88, 'rgba(140,60,255,.95)'], [1, 'rgba(140,60,255,0)']])],
+      [ribbon(6), shade([[0, 'rgba(255,250,255,0)'], [0.08, 'rgba(255,250,255,1)'], [0.86, 'rgba(240,224,255,.95)'], [1, 'rgba(240,224,255,0)']])],
+    ];
+  })();
   function spiral(cx, cy, s, b) {
-    g.save(); g.translate(cx, cy); g.scale(s, s); g.translate(-cx, -cy); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; spiralPath(cx, cy, 165);
-    for (const [w, c, o] of [[58, '122,0,255', 0.16], [40, '122,0,255', 0.3], [24, '122,0,255', 0.85], [9, '217,168,255', 1], [3, '255,248,255', 0.7]]) { g.strokeStyle = `rgba(${c},${Math.min(1, o * b)})`; g.lineWidth = w; g.stroke(); }
+    g.save(); g.translate(cx, cy); g.scale(s, s); g.translate(-cx, -cy); g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = Math.min(1, b); for (const [p, fill] of SPIRAL) { g.fillStyle = fill; g.fill(p); }
+    if (b > 1) { g.globalAlpha = Math.min(1, b - 1); g.fillStyle = SPIRAL[3][1]; g.fill(SPIRAL[3][0]); g.fill(SPIRAL[2][0]); } // (a flare: brighter still)
     g.restore();
   }
   // a ring of light closing on the rune: a soft violet glow round a bright core (layered strokes: cheap on a phone)
