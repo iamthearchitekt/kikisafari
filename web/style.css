@@ -162,8 +162,8 @@ body:has(#enc-hud:not([hidden])) #toasts { bottom: auto; top: calc(var(--sat) + 
 .reveal .rv-top { flex: none; width: 100%; text-align: center; color: #fff; font-family: 'Lilita One'; }
 /* (the Kiki's name is the big line on top, the rarity under it at the name's old size; owner: "the name of the kiki should
    be the size of common and vice versa" ... "common should be below the name") */
-.reveal .stamp { margin-top: 8px; font-size: clamp(26px, 8vw, 34px); line-height: 1.1; min-height: 1.1em; -webkit-text-stroke: 3px var(--navy); paint-order: stroke fill; text-shadow: 0 4px 0 var(--navy); transform: rotate(-5deg) scale(2.4); opacity: 0; transition: transform .28s cubic-bezier(.2,.9,.3,1), opacity .1s; }
-.reveal .stamp.in { transform: rotate(-5deg) scale(1); opacity: 1; }
+.reveal .stamp { margin-top: 8px; font-size: clamp(26px, 8vw, 34px); line-height: 1.1; min-height: 1.1em; -webkit-text-stroke: 3px var(--navy); paint-order: stroke fill; text-shadow: 0 4px 0 var(--navy); transform: scale(2.4); opacity: 0; transition: transform .28s cubic-bezier(.2,.9,.3,1), opacity .1s; }
+.reveal .stamp.in { transform: scale(1); opacity: 1; } /* (level, not tilted; owner: "get rid of the angle on rare or common") */
 .reveal .vname { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; font-size: clamp(40px, 12vw, 60px); line-height: 1.05; -webkit-text-stroke: 4px var(--navy); paint-order: stroke fill; text-shadow: 0 6px 0 var(--navy); }
 .reveal .vname .nm { overflow-wrap: anywhere; }
 .reveal .new { display: inline-block; background: var(--pink); color: #fff; font-size: 18px; line-height: 1; padding: 5px 10px 6px; transform: rotate(6deg); -webkit-text-stroke: 1.2px var(--navy); text-shadow: none; }
