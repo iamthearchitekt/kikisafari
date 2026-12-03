@@ -905,3 +905,7 @@ agreed ("sounds great"), shown as pictures, then "push it".
   shake; your own Kiki fainting is gentler (it sinks and fades in a white shimmer). The next Kiki and the result wait
   until it has finished, however fast or slow the phone draws (they used to go on a timer, and on a slow phone the
   result covered it).
+- Aura edge (owner: "the glow of the Kikis in non-AR has a hard cut off facing the player"): the glow behind Kiki was a
+  camera-facing sprite, and the ground in front of Kiki sliced it off in a straight line at its feet. It's now a sheet
+  turned to the camera each frame that fades out as it nears the ground (by its height in the world), so there's no
+  edge from any angle, in catches and battles.
