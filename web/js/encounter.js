@@ -62,6 +62,8 @@ export class Encounter {
     d = Math.max(NEAR_OFF, Math.min(FAR_OFF, d));
     this.home = new THREE.Vector3(Math.sin(h) * d, -EYE, -Math.cos(h) * d);
     this.frame(d);
+    // (AR off: the big mountain stands on the skyline a little to the right of Kiki, in view: meadow.js mountains)
+    const peaks = this.app.world.standIn && this.app.world.standIn.mountains; if (peaks) peaks.rotation.y = -(h + 0.2);
     // (this one's own size varies a little, never enough to look like a bigger kind)
     this.kiki = makeKiki(this.v.id, KIKI_H * C.individualSize(this.rec.h, this.v.cm), !!this.rec.sparkle); this.kiki.position.copy(this.home); this.group.add(this.kiki);
     this.kiki.rotation.y = Math.atan2(-this.home.x, -this.home.z);
