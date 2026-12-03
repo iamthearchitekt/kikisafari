@@ -27,6 +27,10 @@ const KIKI_H = 0.52, GROW = KIKI_H / 0.42;
 // AR off (owner preview #4): crouched down and looking out across the meadow at Kiki, so the tree line and the sky show
 // behind it, instead of looking steeply down at grass. The eye is LOW above the ground (it's EYE with the camera on).
 const LOW = 0.85;
+// How far Kiki stands with AR off: AWAY metres in front of you (between NEAR_OFF and FAR_OFF when it's put where you're
+// looking). Owner: "the Kikis are a little too close to the camera now that they are a bit bigger" (it was 1.6, 1.0–2.2).
+// With the camera on, Kiki stands where you aim, but never closer than AR_NEAR metres (it was 0.55).
+const AWAY = 1.8, NEAR_OFF = 1.2, FAR_OFF = 2.4, AR_NEAR = 0.9;
 
 export class Encounter {
   constructor(app, thing, onDone, { starter = false } = {}) {
@@ -51,11 +55,11 @@ export class Encounter {
   }
 
   place() {
-    // Where you're looking: the floor point straight ahead, kept 1.4–2.6 m away.
+    // Where you're looking: the floor point straight ahead, kept NEAR_OFF–FAR_OFF away.
     const o = this.app.world.orient, h = o.rawHeading(this.camera.quaternion) * Math.PI / 180;
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
-    let d = f.y < -0.05 ? EYE / -f.y * Math.hypot(f.x, f.z) : 1.6;
-    d = Math.max(1.0, Math.min(2.2, d));
+    let d = f.y < -0.05 ? EYE / -f.y * Math.hypot(f.x, f.z) : AWAY;
+    d = Math.max(NEAR_OFF, Math.min(FAR_OFF, d));
     this.home = new THREE.Vector3(Math.sin(h) * d, -EYE, -Math.cos(h) * d);
     this.frame(d);
     // (this one's own size varies a little, never enough to look like a bigger kind)
@@ -102,11 +106,12 @@ export class Encounter {
     this.hint('Point at the floor (or a table) where Kiki can stand');
   }
   /** The floor point under a screen spot, or null if it's not a sensible place to stand (too far, too near, or not downwards). */
-  floorAt(x, y, near = 0.55, far = 3.2) {
+  floorAt(x, y, near = AR_NEAR, far = 3.2) {
     const ndc = new THREE.Vector3(x / view.w * 2 - 1, -(y / view.h) * 2 + 1, 0.5).unproject(this.camera), dir = ndc.sub(this.camera.position).normalize();
-    if (dir.y > -0.12) return null;
+    if (dir.y > -0.12) { this.floorMiss = 'far'; return null; }
     const t = (-EYE - this.camera.position.y) / dir.y, to = this.camera.position.clone().addScaledVector(dir, t), d = Math.hypot(to.x, to.z);
-    return d > far || d < near ? null : to;
+    this.floorMiss = d < near ? 'near' : d > far ? 'far' : null; // (for the hint: closer, or further out)
+    return this.floorMiss ? null : to;
   }
   seekUpdate(dt) {
     if (!this.liveAR()) { this.lastHint = null; this.replace(); return; } // the camera went off: Kiki stands in front of you
@@ -124,7 +129,7 @@ export class Encounter {
       R.userData.ringM.color.set(good ? 0xffffff : 0xff8fb0); R.rotation.y += dt * 0.8;
       const k = Math.min(1, this.steadyT / 0.7); R.userData.prog.geometry.dispose(); R.userData.prog.geometry = new THREE.RingGeometry(0.205, 0.235, 48, 1, 0, Math.max(0.001, k * Math.PI * 2));
     }
-    const want = !at ? 'Point at the floor (or a table) where Kiki can stand' : !good ? 'Aim at a spot with some pattern or detail…' : 'Hold steady…';
+    const want = !at ? (this.floorMiss === 'near' ? 'Point a little further out, where Kiki can stand' : 'Point at the floor (or a table) where Kiki can stand') : !good ? 'Aim at a spot with some pattern or detail…' : 'Hold steady…';
     if (want !== this.lastHint) { this.lastHint = want; this.hint(want); }
     if (at && this.steadyT >= 0.7) this.appear(at, sx, sy);
     else if (this.seekT > 14) { const p = this.floorAt(sx, sy); this.appear(p || this.home, p ? sx : null, sy); } // never stuck
@@ -182,7 +187,7 @@ export class Encounter {
     if (!this.app.arOn) return;
     const ndc = new THREE.Vector3(x / view.w * 2 - 1, -(y / view.h) * 2 + 1, 0.5).unproject(this.camera), dir = ndc.sub(this.camera.position).normalize();
     if (dir.y > -0.08) return toast('Tap the floor (or a table) where you want Kiki.', 2400);
-    const to = this.floorAt(x, y); if (!to) return toast('Tap the floor (or a table) a little closer.', 2400);
+    const to = this.floorAt(x, y); if (!to) return toast(this.floorMiss === 'near' ? 'Tap the floor a little further away.' : 'Tap the floor (or a table) a little closer.', 2400);
     const from = this.kiki.position.clone(); this.home = to.clone(); hx.light(); sfx('button', 0.3);
     this.surfaceN = 0; this.app.world.vlock.clearSurface();
     this.state = 'moving'; this.motion.stop(); this.motion.idling = false;
@@ -196,7 +201,7 @@ export class Encounter {
     const placed = this.state !== 'seek';
     if (this.state === 'seek') { this.state = 'ready'; this.reticle.visible = false; this.popIn(); }
     this.settle(); this.surfaceN = 0; this.app.world.vlock.clearSurface();
-    const o = this.app.world.orient, h = o.rawHeading(this.camera.quaternion) * Math.PI / 180, d = 1.6;
+    const o = this.app.world.orient, h = o.rawHeading(this.camera.quaternion) * Math.PI / 180, d = AWAY;
     // Kiki stays where it is (owner: "Kiki isn't in the same spot as the AR place"); only if it hadn't appeared yet
     // (still looking for a surface) is it put in front of you
     if (!placed) this.home = new THREE.Vector3(Math.sin(h) * d, -EYE, -Math.cos(h) * d);
@@ -336,7 +341,7 @@ export class Encounter {
       const t = this.placeTap; this.placeTap = null;
       if (t && performance.now() - t[2] < 450 && Math.hypot(e.clientX - t[0], e.clientY - t[1]) < 14) {
         if (this.state === 'ready') this.placeAt(e.clientX, e.clientY);
-        else if (this.state === 'seek') { const at = this.floorAt(e.clientX, e.clientY); if (at) this.appear(at, e.clientX, e.clientY); else toast('Tap the floor (or a table) a little closer.', 2200); }
+        else if (this.state === 'seek') { const at = this.floorAt(e.clientX, e.clientY); if (at) this.appear(at, e.clientX, e.clientY); else toast(this.floorMiss === 'near' ? 'Tap the floor a little further away.' : 'Tap the floor (or a table) a little closer.', 2200); }
       }
     };
     gl.addEventListener('pointerdown', this.onDown); addEventListener('pointermove', this.onMove); addEventListener('pointerup', this.onUp);
