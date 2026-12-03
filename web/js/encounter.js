@@ -633,6 +633,7 @@ export class Encounter {
     $('enc-hud').hidden = true;
     // once the light fills the screen: it fades away, and the cosmic spiral behind it settles back into place
     if (bloom) bloom.full.then(() => {
+      sfx('whimsy', 0.55); // (a magic twinkle as the light washes away)
       if (!reducedMotion()) el.querySelector('.cosmic').animate([{ scale: '1.15' }, { scale: '1' }], { duration: 1300, easing: 'cubic-bezier(.2,.7,.3,1)' });
       bloom.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 800, delay: 100, easing: 'ease-out', fill: 'forwards' }).finished.then(() => bloom.remove());
     });

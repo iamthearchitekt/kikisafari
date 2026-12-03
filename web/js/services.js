@@ -74,12 +74,17 @@ const NOTES = {
   stamp: [['noise', 0, 0, .04, .5], ['square', 160, 110, .12, .8]], count: [['square', 2000, 2000, .015, .3]], breakout: [['square', 700, 300, .22, .6]],
   rise: [['triangle', 180, 260, .6, .5], ['triangle', 260, 520, 1.2, .55], ['triangle', 520, 900, 1.6, .6]], // the stone winding up
   climax: [['noise', 0, 0, .05, .5], ['triangle', 523, 523, .06, .7], ['triangle', 784, 784, .06, .7], ['triangle', 1047, 1047, .06, .7], ['triangle', 1568, 1568, .07, .7], ['square', 2093, 2093, .4, .45]],
+  // a magic music-box run up the scale, each note ringing on under the next, and a shimmer at the top: as the purple
+  // light washes over the screen between the catch and the caught screen (owner: "one extra whimsical sfx between the
+  // capture and the Kiki reveal"). (A note's sixth number, when there is one: seconds until the next note starts.)
+  whimsy: [['sine', 1047, 1058, .5, .55, .05], ['sine', 1175, 1187, .5, .55, .05], ['sine', 1319, 1332, .5, .55, .05], ['sine', 1568, 1584, .5, .5, .05],
+    ['sine', 1760, 1778, .5, .5, .05], ['sine', 2093, 2114, .55, .45, .05], ['sine', 2349, 2372, .6, .4, .05], ['sine', 2637, 2663, .7, .35, .07], ['triangle', 2093, 2093, 1.1, .3]],
   bounce: [['triangle', 320, 190, .09, 1]], fizzle: [['noise', 0, 0, .3, .35]], pickup: [['square', 784, 784, .05, .5], ['square', 1175, 1175, .05, .5], ['square', 1568, 1568, .1, .5]],
 };
 export function sfx(name, vol = 0.5, pitch = 1) {
   if (!ac || !NOTES[name]) return;
   let t = ac.currentTime;
-  for (const [wave, f0, f1, dur, v] of NOTES[name]) {
+  for (const [wave, f0, f1, dur, v, gap] of NOTES[name]) {
     const g = ac.createGain(); g.connect(master);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * vol * 0.3, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
     if (wave === 'noise') {
@@ -88,7 +93,7 @@ export function sfx(name, vol = 0.5, pitch = 1) {
     } else {
       const o = ac.createOscillator(); o.type = wave; o.frequency.setValueAtTime(f0 * pitch, t); o.frequency.linearRampToValueAtTime(f1 * pitch, t + dur); o.connect(g); o.start(t); o.stop(t + dur + 0.02);
     }
-    t += dur;
+    t += gap ?? dur;
   }
 }
 /** The "yay" and "awww" clips: quiet, and only about half the time. */
