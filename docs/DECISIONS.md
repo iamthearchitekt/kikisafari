@@ -936,3 +936,20 @@ agreed ("sounds great"), shown as pictures, then "push it".
   then fade it out"): "Flick the stone at Kiki!" shows only while you've never thrown a stone: once Kiki is there to
   throw at, it pops in, flashes twice, holds and fades out by itself (or goes at once when you throw). The direction
   hints ("Kiki is to your left") and "Out of stones" are unchanged.
+
+## 54. Music off, a twinkle before the caught screen, a magical Spiral Rite (owner)
+
+- Music off (owner: "in Settings, music off doesn't stop the music"): the off switch cleared the track's name and then
+  asked the player to stop, and the player skipped the stop because the (cleared) name matched. Stopping now always
+  stops (music.js playMusic).
+- Owner: "I need one extra whimsical sfx between the capture and the Kiki reveal": a music-box run up the scale, each
+  note ringing on under the next, with a shimmer at the top (services.js 'whimsy'; a note can now start before the last
+  one ends), as the purple light washes over the screen.
+- Spiral Rite (owner: "the Spiral Rite needs all the cool new shader FX in purple we've added, it's very bland right
+  now"): the flat 2D spiral is now the glowing rune from under the Rune Stone (makeRuneGlow), seen from straight above,
+  pulsing on every beat; round it the supply stop's ultraviolet mist (makeFx), its arms winding and its rim brightening
+  as your attunement builds. A Perfect sends a ripple of light across the rune and a flash and shockwave through the
+  mist, a Good a ripple, a miss dims the light a moment. The closing rings are rings of light. A good attunement ends
+  with the purple light swelling to fill the screen before the result; a weak one lets the light die down. Both lights
+  are drawn see-through where they're dark (a new option of each), so the map still shows faintly behind, as before.
+  The rules, the countdown, the words and the beat dots are unchanged.
