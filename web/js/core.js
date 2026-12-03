@@ -260,21 +260,21 @@ export const FIXED_CIRCLES = [
   // want it closer", "I can barely see it". stop: where its supply stop is, metres east and north of it)
   { id: 'circle:fixed:oregon-ave', name: 'Oregon Avenue Rune Circle', where: { lat: 39.228306, lon: -76.662106 }, stop: [-3, -14] },
 ];
-export function nearby(me, now, { home = null, progress = null, caught = new Set(), data = null, range = NEARBY, boost = null, featured = null, memo = null } = {}) {
+export function nearby(me, now, { home = null, progress = null, caught = new Set(), data = null, range = NEARBY, boost = null, featured = null, memo = null, spots = null } = {}) {
   const mods = { boost, featured };
   // A Kiki keeps the kind it first showed as, all session (owner: "when I go to capture a Kiki it switches to another").
   // Its kind is worked out from its spot and the time, and from the habitat, weather and time of day there, and those
   // can change while you look at it (the map data finishing loading, sunset, the weather): it mustn't turn into
   // another Kiki on the way from the map to the catch.
   kindMemo = memo;
-  const list = [], date = new Date(now * 1000), mapped = !!(data && data.covers(me));
+  let list = []; const date = new Date(now * 1000), mapped = !!(data && data.covers(me));
   for (const c of cellsAround(me, range, KIKI_CELL)) {
     const ctr = c.center;
     const ctx = { habitat: (mapped && data.habitatAt(ctr)) || rotatingHabitat(ctr, now, WORLD_SEED), night: isNight(ctr, date), ...mods };
     for (const s of activeSpawns(c.x, c.y, now, WORLD_SEED, KIKI_CELL, ctx, SPAWN_CHANCE)) {
       let at = c.at(s.e, s.n);
       if (data) { at = data.streetSpot(at); if (!at || !data.isSafe(at)) continue; }
-      addKiki(list, `k:${c.x}:${c.y}:${s.start}`, s.id, at, caught, boost);
+      addKiki(list, `k:${c.x}:${c.y}:${s.start}`, s.id, at, caught, boost, { born: s.start, street: !!data });
     }
   }
   { // Visitors: every 5 minutes a Kiki turns up 15 to 35 m from where you are (on the street), so there's always
@@ -288,7 +288,13 @@ export function nearby(me, now, { home = null, progress = null, caught = new Set
     let at = null;
     if (v && data) for (const s of spots) { const q = data.streetSpot(s); if (q && data.isSafe(q) && distance(g.center, q) <= 19) { at = q; break; } }
     if (v && !at) at = spots.find(s => !data || data.isSafe(s)) || null;
-    if (v && at) addKiki(list, `visit:${g.x}:${g.y}:${w}`, v.id, at, caught, boost);
+    // (if that spot is taken by another Kiki, it tries other spots just as close, on the street first; if all are taken
+    // it stays anyway, as far from the others as it can: there's always a visitor within reach)
+    const alts = () => {
+      const more = [...spots]; for (let k = 0; k < 16; k++) for (const d of [10, 14.5, 19]) more.push(fromLocal(g.center, Math.cos(a0 + k * Math.PI / 8) * d, Math.sin(a0 + k * Math.PI / 8) * d));
+      return [...(data ? more.map(s => data.streetSpot(s)).filter(q => q && distance(g.center, q) <= 19) : []), ...more];
+    };
+    if (v && at) addKiki(list, `visit:${g.x}:${g.y}:${w}`, v.id, at, caught, boost, { born: w * VISIT_EVERY, alts, must: true });
   }
   if (mapped) {
     for (const s of data.stops()) list.push({ kind: 'stop', id: s.id, name: s.name, where: s.where });
@@ -308,18 +314,57 @@ export function nearby(me, now, { home = null, progress = null, caught = new Set
     addCircle(list, 'circle:home', 'Home Rune Circle', home, now, date, progress, caught, data, mods);
     list.push({ kind: 'stop', id: 's:home', name: 'Circle Supply Stop', where: fromLocal(home, 9, -6) });
   }
-  for (const t of list) { t.distance = distance(me, t.where); t.bearing = bearing(me, t.where); }
+  const hide = spaceKikis(list, data, spots);
+  list = list.filter(t => !(t.kind === 'kiki' && (t.gone || hide.has(t))));
+  for (const t of list) { t.distance = distance(me, t.where); t.bearing = bearing(me, t.where); delete t.born; delete t.street; delete t.alts; delete t.must; delete t.gone; }
   const kept = list.filter(t => t.kind === 'circle' ? t.distance <= CIRCLE_RANGE : t.distance <= range);
   kept.sort((a, b) => a.distance - b.distance);
   kindMemo = null;
   return kept;
 }
 let kindMemo = null; // (set by nearby() for the time it runs)
-function addKiki(list, id, variantId, at, caught, boost) {
+function addKiki(list, id, variantId, at, caught, boost, more = {}) {
   if (kindMemo) { if (kindMemo.has(id)) variantId = kindMemo.get(id); else kindMemo.set(id, variantId); }
-  if (caught.has(id)) return;
+  // (a caught one is kept until the Kikis are spaced out, then dropped: so catching a Kiki never moves the ones by it)
   const v = variant(variantId);
-  list.push({ kind: 'kiki', id, name: v.name, where: at, variant: v, boosted: !!(boost && boost.includes(v.element)) });
+  list.push({ kind: 'kiki', id, name: v.name, where: at, variant: v, boosted: !!(boost && boost.includes(v.element)), born: 0, ...more, gone: caught.has(id) });
+}
+
+// ---------- spacing Kikis out on the map ----------
+// Kikis are moved onto the nearest street or path (OsmArea.streetSpot), so Kikis from the same block used to pile up on
+// the same stretch of street, often on the very same spot at a corner or a path's end. A Kiki on the map is about 10 m
+// tall with a glow 15 m across, seen at a slant, so two closer than KIKI_GAP overlap (owner: "Kikis are overlapping far
+// too often on the map"). Oldest first, each Kiki keeps its spot unless it is too close to one already placed; then it
+// slides to the nearest free spot along its street (within KIKI_SLIDE m of its own spot), or, if there's no room, isn't
+// shown until there is. With `spots` (a Map kept for the session), a Kiki keeps the spot it was given: Kikis never hop.
+export const KIKI_GAP = 18, KIKI_SLIDE = 40;
+function spaceKikis(list, data, spots) {
+  const ks = list.filter(t => t.kind === 'kiki'), placed = [], hide = new Set();
+  const free = p => placed.every(q => distance(p, q) >= KIKI_GAP), ok = p => p && (!data || data.isSafe(p)) && free(p);
+  const had = t => { const m = spots && spots.get(t.id); return m && distance(m.from, t.where) < 0.5 ? m.at : null; }; // (and only while its own spot is unchanged: e.g. the map data has loaded since)
+  const order = ks.map(t => ({ t, at: had(t) })).sort((a, b) => !!b.at - !!a.at || a.t.born - b.t.born || (a.t.id < b.t.id ? -1 : 1));
+  for (const { t, at: kept } of order) {
+    let at = kept;
+    if (!at) {
+      if (free(t.where)) at = t.where;
+      else for (const p of t.alts ? t.alts() : slides(t.where, t.street ? data : null)) if (ok(p) && distance(p, t.where) <= KIKI_SLIDE) { at = p; break; }
+      if (!at && t.must) { // (no room, but it must be shown: the spot furthest from the others)
+        let best = -1; for (const p of t.alts ? t.alts() : []) if (p && (!data || data.isSafe(p))) { const m = Math.min(...placed.map(q => distance(p, q))); if (m > best) { best = m; at = p; } }
+        at ||= t.where;
+      }
+      if (!at) { hide.add(t); continue; }
+      if (spots) spots.set(t.id, { from: t.where, at });
+    }
+    t.where = at; placed.push(at);
+  }
+  return hide;
+}
+// spots round a Kiki's own spot, nearest first (put back on the street, for one that stands on a street)
+function* slides(at, data) {
+  for (let d = KIKI_GAP; d <= KIKI_SLIDE; d += 5.5) for (let k = 0; k < 12; k++) {
+    const a = k * Math.PI / 6, p = fromLocal(at, Math.cos(a) * d, Math.sin(a) * d);
+    yield data ? data.streetSpot(p) : p;
+  }
 }
 function addCircle(list, id, name, where, now, date, progress, caught, data, mods = {}) {
   const safe = p => !data || data.isSafe(p), salt = hash(id), keeper = progress && progress.keepers[id];
