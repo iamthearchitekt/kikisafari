@@ -4,7 +4,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { rng } from './core.js';
 import { realTree, realBush, lawn, frond, leafMaterial, mushrooms, flower, bake } from './foliage.js';
-import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from '../vendor/addons/utils/BufferGeometryUtils.js';
 
 const MOODS = {
   day: { top: 0x5eb2ff, horizon: 0xe2f4ff, ground: 0x4f9638, groundDark: 0x2f6a26, cloud: '255,255,255', fog: 0xd8efff, stars: 0, fireflies: 0 },
@@ -40,11 +40,60 @@ function flowers(spots, r) {
   g.add(stems, petals, mids); return g;
 }
 
+// Mountains on the skyline (owner: "in the non-AR 3D environment can we put a mountain in the skyline? and some lower
+// mountain hills"): one big snow-capped peak far out past the forest (straight ahead, -z: whoever uses it turns the
+// group to put it where they want), and two rings of lower hills all round, the further one hazier. They carry their own
+// haze (mixed into their colours, thicker at their feet), not the scene's fog, which would wash them out completely.
+const PEAKS = {
+  day: { rock: 0x7486b4, snow: 0xffffff, near: 0x5f9478, far: 0x93add0 },
+  night: { rock: 0x3b3778, snow: 0xd2c8ff, near: 0x232c5c, far: 0x2e2c6c },
+  raid: { rock: 0x3a2370, snow: 0xe0c8ff, near: 0x24184e, far: 0x321f66 },
+};
+function mountains(mood, M, r) {
+  const P = PEAKS[mood] || PEAKS.day, haze = new THREE.Color(M.horizon), g = new THREE.Group(); g.name = 'mountains';
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, fog: false });
+  const finish = (geo, colourAt) => {
+    geo.deleteAttribute('uv'); geo.deleteAttribute('normal'); geo = mergeVertices(geo); geo.computeVertexNormals();
+    const p = geo.attributes.position, c = new Float32Array(p.count * 3), col = new THREE.Color();
+    for (let i = 0; i < p.count; i++) { colourAt(p.getX(i), p.getY(i), p.getZ(i), col); c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b; }
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); const m = new THREE.Mesh(geo, mat); m.renderOrder = -8; return m;
+  };
+  // the peak: a cone with ridges round it and a slightly hollow profile, rock below a ragged snow line
+  { const D = 60, RAD = 27, H = 38, ph = [r.next() * 6, r.next() * 6, r.next() * 6, r.next() * 6], rock = new THREE.Color(P.rock), snow = new THREE.Color(P.snow);
+    const geo = new THREE.ConeGeometry(RAD, H, 72, 26, true); geo.translate(0, H / 2, 0); const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = y / H, a = Math.atan2(z, x);
+      const ridge = 1 + 0.2 * Math.sin(a * 3 + ph[0]) + 0.11 * Math.sin(a * 7 + ph[1]) + 0.05 * Math.sin(a * 13 + ph[2]);
+      const hollow = k < 1 ? Math.pow(1 - k, 1.35) / (1 - k) : 0, sh = ridge * hollow;
+      p.setXYZ(i, x * sh, y + H * 0.05 * Math.sin(a * 5 + ph[3]) * k * (1 - k) * 4, z * sh);
+    }
+    const m = finish(geo, (x, y, z, col) => {
+      const k = y / H, a = Math.atan2(z, x), line = 0.62 + 0.07 * Math.sin(a * 6 + ph[0]) + 0.04 * Math.sin(a * 11 + ph[1]);
+      col.copy(rock).lerp(snow, Math.min(1, Math.max(0, (k - line) / 0.05))).lerp(haze, 0.3 + 0.35 * Math.pow(1 - k, 2));
+    });
+    m.position.set(0, 0, -D); g.add(m); }
+  // the hills: a ring of rolling crests (an outline of a few waves round the circle), rising from their near edge and
+  // falling away behind
+  const ring = (r0, r1, h0, h1, base, hz) => {
+    const S = 220, T = 8, ph = [r.next() * 6, r.next() * 6, r.next() * 6], pos = [], idx = [], c0 = new THREE.Color(base);
+    for (let i = 0; i <= S; i++) for (let j = 0; j <= T; j++) {
+      const a = i / S * Math.PI * 2, t = j / T, w = 0.5 + 0.5 * (0.55 * Math.sin(a * 4 + ph[0]) + 0.3 * Math.sin(a * 9 + ph[1]) + 0.15 * Math.sin(a * 19 + ph[2]));
+      const R = r0 + (r1 - r0) * t, y = (h0 + (h1 - h0) * w) * Math.pow(Math.sin(t * Math.PI), 0.75); pos.push(Math.cos(a) * R, y, Math.sin(a) * R);
+      if (i < S && j < T) { const q = i * (T + 1) + j; idx.push(q, q + 1, q + T + 1, q + 1, q + T + 2, q + T + 1); }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
+    g.add(finish(geo, (x, y, z, col) => col.copy(c0).lerp(haze, hz + (1 - Math.min(1, y / h1)) * 0.2)));
+  };
+  ring(46, 58, 6, 15, P.near, 0.25); ring(56, 68, 12, 24, P.far, 0.45);
+  return g;
+}
+
 /**
  * The meadow, centred on (0, y, 0). keepClear: [{ x, z, r }] spots left bare (where Kikis stand). grassRadius: how far
- * the grass carpet reaches. treeRing: [near, far] radius of the trees. Returns { group, fog, update(dt, t) }.
+ * the grass carpet reaches. treeRing: [near, far] radius of the trees. mountains: a big peak (straight ahead, see .mountains) and hills round
+ * the skyline. Returns { group, fog, mountains, update(dt, t) }.
  */
-export function meadow({ mood = 'day', y = 0, keepClear = [], grassRadius = 7, treeRing = [14, 22], trees = 10, seed = 3, density = 9, forest = 0, softGround = false, underbrush = false } = {}) {
+export function meadow({ mood = 'day', y = 0, keepClear = [], grassRadius = 7, treeRing = [14, 22], trees = 10, seed = 3, density = 9, forest = 0, softGround = false, underbrush = false, mountains: withPeaks = false } = {}) {
   const M = MOODS[mood] || MOODS.day, r = rng(seed), group = new THREE.Group(); group.position.y = y;
   // sky dome
   const R = 70, sky = new THREE.SphereGeometry(R, 32, 16), sp = sky.attributes.position, sc = [], top = new THREE.Color(M.top), hor = new THREE.Color(M.horizon);
@@ -56,6 +105,7 @@ export function meadow({ mood = 'day', y = 0, keepClear = [], grassRadius = 7, t
   const ct = cloudTex(M.cloud), clouds = [];
   for (let i = 0; i < 7; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: ct, fog: false, depthWrite: false, transparent: true, opacity: mood === 'day' ? 0.9 : 0.35 })); const a = r.next() * Math.PI * 2, d = 45 + r.next() * 15; s.position.set(Math.cos(a) * d, 12 + r.next() * 14, Math.sin(a) * d); s.scale.set(26 + r.next() * 14, 11 + r.next() * 5, 1); group.add(s); clouds.push(s); }
   if (M.stars) { const n = M.stars, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = r.next() * Math.PI * 2, e = 0.08 + r.next() * 1.4; pos[i * 3] = Math.cos(a) * Math.cos(e) * 66; pos[i * 3 + 1] = Math.sin(e) * 66; pos[i * 3 + 2] = Math.sin(a) * Math.cos(e) * 66; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); group.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.35, fog: false, transparent: true, opacity: 0.9 }))); }
+  const peaks = withPeaks ? mountains(mood, M, rng(seed + 101)) : null; if (peaks) group.add(peaks);
   // ground
   const gt = groundTex(M, softGround); gt.repeat.set(24, 24);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(80, 48), new THREE.MeshLambertMaterial({ map: gt })); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.005; ground.receiveShadow = true; group.add(ground);
@@ -135,7 +185,7 @@ export function meadow({ mood = 'day', y = 0, keepClear = [], grassRadius = 7, t
     flies = new THREE.Points(g, new THREE.PointsMaterial({ map: soft([[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,0.5)'], [1, 'rgba(255,255,255,0)']], 32, 32), color: mood === 'raid' ? 0xff9ae6 : 0xfff27a, size: 0.18, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); group.add(flies);
   }
   return {
-    group, fog: M.fog,
+    group, fog: M.fog, mountains: peaks,
     update(dt, t) {
       for (const c of clouds) { c.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), dt * 0.004); }
       if (flies) { const p = flies.geometry.attributes.position; for (let i = 0; i < p.count; i++) { p.setX(i, base[i * 3] + Math.sin(t * 0.6 + i) * 0.4); p.setY(i, base[i * 3 + 1] + Math.sin(t * 1.1 + i * 2.3) * 0.25); p.setZ(i, base[i * 3 + 2] + Math.cos(t * 0.5 + i * 1.7) * 0.4); } p.needsUpdate = true; flies.material.opacity = 0.65 + Math.sin(t * 2.2) * 0.3; }
