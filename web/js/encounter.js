@@ -269,7 +269,10 @@ export class Encounter {
     $('enc-name').textContent = (this.rec.sparkle ? '✦ ' : '') + this.v.name;
     $('enc-ar').textContent = this.app.arOn ? 'AR on' : 'AR off';
     $('enc-tray').hidden = true; $('enc-treat').hidden = true;
-    this.stones(); this.hint(this.starter ? 'Flick the stone right at Kiki! Hit the middle for a bonus.' : 'Flick the stone at Kiki!');
+    // "Flick the stone at Kiki!" only on your very first catch: it flashes in, then fades away by itself (owner: "remove
+    // the prompt 'flick the stone at the Kiki', have it flash the first time a person plays, then fade it out")
+    this.stones(); this.hint(null);
+    if (!(this.app.progress.stats.throws > 0)) this.pendingTip = this.starter ? 'Flick the stone right at Kiki! Hit the middle for a bonus.' : 'Flick the stone at Kiki!'; // (shown once Kiki is there to throw at)
     if (this.app.arOn && (+localStorage.getItem('kiki-place-tip') || 0) < 3) { localStorage.setItem('kiki-place-tip', (+localStorage.getItem('kiki-place-tip') || 0) + 1); setTimeout(() => this.state === 'ready' && toast('Tip: tap the floor or a table to move Kiki there.', 3200), 1800); }
   }
   stones() {
@@ -313,7 +316,12 @@ export class Encounter {
       this.state = this.app.progress.items[this.stoneId] > 0 ? 'ready' : 'out'; this.recolor();
     });
   }
-  hint(t) { $('enc-hint').hidden = !t; $('enc-hint').textContent = t || ''; }
+  hint(t) { const h = $('enc-hint'); h.classList.remove('flash-tip'); h.hidden = !t; h.textContent = t || ''; }
+  /** A tip that flashes in, stays a moment and fades out by itself (any other hint replaces it). */
+  flashTip(t) {
+    const h = $('enc-hint'); this.hint(t); this.lastHint = null; void h.offsetWidth; h.classList.add('flash-tip');
+    h.onanimationend = () => { if (h.classList.contains('flash-tip')) this.hint(null); };
+  }
 
   bind() {
     const gl = $('gl');
@@ -427,8 +435,9 @@ export class Encounter {
       // If Kiki is off-screen, say where to look.
       const p = this.center.project(this.camera), off = p.z > 1 || Math.abs(p.x) > 0.95 || p.y < -0.75 || p.y > 0.95;
       const want = off ? (p.z > 1 ? 'Turn around: Kiki is behind you' : p.y < -0.75 ? 'Look down: Kiki is right in front of you' : p.x > 0 ? 'Kiki is to your right' : 'Kiki is to your left')
-        : this.state === 'out' ? 'Out of stones! Grab more at a supply stop.' : this.taught ? null : this.starter ? 'Flick the stone right at Kiki! Hit the middle for a bonus.' : 'Flick the stone at Kiki!';
+        : this.state === 'out' ? 'Out of stones! Grab more at a supply stop.' : null; // (the flick tip: see flashTip)
       if (want !== this.lastHint) { this.lastHint = want; this.hint(want); }
+      if (this.pendingTip && this.state === 'ready' && !want) { this.flashTip(this.pendingTip); this.pendingTip = null; }
     }
     if (this.state === 'ready' || this.state === 'drag' || this.state === 'fly') {
       this.kiki.rotation.y = Math.atan2(-this.kiki.position.x, -this.kiki.position.z);
