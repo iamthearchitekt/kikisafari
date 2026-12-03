@@ -51,10 +51,10 @@ export function spiralRite(app, circle, onDone) {
   function mark(i, j) {
     const t = clock();
     if (j === 'perfect') {
-      dots[i].style.background = '#c77dff'; judge.textContent = 'Perfect!'; judge.style.color = '#ffcf2e'; hx.medium(); sfx('hit', 0.45); pulse = 0.16;
+      dots[i].style.background = '#c77dff'; judge.textContent = 'Perfect!'; judge.style.color = '#ffcf2e'; hx.medium(); sfx('tapPerfect', 0.45); pulse = 0.16;
       L.flare = 1; L.kick = 1; L.burstAt = t; if (rune) rune.userData.pulse(t);
     } else if (j === 'good') {
-      dots[i].style.background = '#36b6ff'; judge.textContent = 'Good'; judge.style.color = '#36b6ff'; hx.light(); sfx('tick', 0.4); pulse = 0.09;
+      dots[i].style.background = '#36b6ff'; judge.textContent = 'Good'; judge.style.color = '#36b6ff'; hx.light(); sfx('tapGood', 0.45); pulse = 0.09;
       L.flare = Math.max(L.flare, 0.6); L.kick = Math.max(L.kick, 0.4); if (rune) rune.userData.pulse(t);
     } else { dots[i].style.background = 'rgba(255,255,255,.08)'; judge.textContent = ''; L.dim = 0.55; }
   }
