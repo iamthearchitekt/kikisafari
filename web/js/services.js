@@ -85,6 +85,9 @@ const NOTES = {
   // chiptune fanfare of our own, and a bonus sparkle
   win: [['square', 392, 392, .09, .5], ['square', 523, 523, .09, .5], ['square', 659, 659, .09, .5], ['square', 784, 784, .18, .55], ['square', 659, 659, .09, .5], ['square', 784, 784, .36, .6],
     ['triangle', 2093, 2093, .06, .5], ['triangle', 2637, 2637, .06, .5], ['triangle', 3136, 3136, .06, .5], ['triangle', 4186, 4186, .35, .45]],
+  // the Spiral Rite's taps (owner: "the tap sucks", picked option C of three): a quick glint up and a ring for a Perfect,
+  // a softer glint for a Good
+  tapPerfect: [['sine', 2093, 2600, .06, .5], ['sine', 3136, 3136, .32, .45]], tapGood: [['sine', 1760, 1900, .1, .4]],
   bounce: [['triangle', 320, 190, .09, 1]], fizzle: [['noise', 0, 0, .3, .35]], pickup: [['square', 784, 784, .05, .5], ['square', 1175, 1175, .05, .5], ['square', 1568, 1568, .1, .5]],
 };
 export function sfx(name, vol = 0.5, pitch = 1) {
