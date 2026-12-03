@@ -59,6 +59,17 @@ export function spiralRite(app, circle, onDone) {
     } else { dots[i].style.background = 'rgba(255,255,255,.08)'; judge.textContent = ''; L.dim = 0.55; }
   }
 
+  // the classic spiral glowing in the middle of the rune (owner: "it still needs the classic spiral glowing in the
+  // middle"): the Rite's old spiral, two and a half turns, as light: a soft violet glow, the UV line and a pale core,
+  // swelling with the beat and as bright as the rune
+  function spiralPath(cx, cy, R) {
+    g.beginPath(); for (let i = 0; i <= 160; i++) { const t = i / 160, a = t * 2.5 * Math.PI * 2, r = R * (0.08 + 0.92 * t); i ? g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r) : g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+  }
+  function spiral(cx, cy, s, b) {
+    g.save(); g.translate(cx, cy); g.scale(s, s); g.translate(-cx, -cy); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; spiralPath(cx, cy, 165);
+    for (const [w, c, o] of [[58, '122,0,255', 0.16], [40, '122,0,255', 0.3], [24, '122,0,255', 0.85], [9, '217,168,255', 1], [3, '255,248,255', 0.7]]) { g.strokeStyle = `rgba(${c},${Math.min(1, o * b)})`; g.lineWidth = w; g.stroke(); }
+    g.restore();
+  }
   // a ring of light closing on the rune: a soft violet glow round a bright core (layered strokes: cheap on a phone)
   function ring(cx, cy, R, a) {
     g.save(); g.globalCompositeOperation = 'lighter';
@@ -81,6 +92,7 @@ export function spiralRite(app, circle, onDone) {
     const charge = Math.min(1, 0.18 + 0.72 * rite.attunement / 100 + 0.25 * L.flare) * (1 - L.dim * 0.6), age = t - L.burstAt;
     if (fx) fx.draw(t, charge, age >= 0 && age < 2.5 ? age : -1, L.spin, L.fade, disc);
     g.clearRect(0, 0, S, S);
+    spiral(cx, cy, 1 + pulse, Math.max(0.25, Math.min(1.5, L.k / 1.1)) * L.fade);
     if (!done) {
       // closing rings for the next three beats
       let shown = 0;
@@ -112,7 +124,7 @@ export function spiralRite(app, circle, onDone) {
   }
 
   async function finish() {
-    done = true; el.removeEventListener('pointerdown', onTap); g.clearRect(0, 0, 720, 720);
+    done = true; el.removeEventListener('pointerdown', onTap);
     const att = rite.attunement;
     if (att >= 60) {
       hx.success(); sfx('burst', 0.55); voice('yay'); L.burstAt = clock(); L.kick = 1.5; if (rune) rune.userData.pulse(clock());
