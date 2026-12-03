@@ -177,7 +177,7 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
             float(target, '-' + e.dmg, target ? '#fff27a' : '#ff9dba');
             if (e.dodged) float(0, 'Dodged!', '#36b6ff');
             if (e.eff > 1) float(target, 'Super effective!', '#5fd34b'); else if (e.eff < 1) float(target, 'Not very effective', '#c4c8e0');
-            sfx(e.charged ? 'burst' : 'hit', e.charged ? 0.5 : 0.35); (e.charged ? hx.heavy : hx.light)();
+            if (e.charged) sfx('burst', 0.5); else sfx('wobble', 0.35, 1.25); // (an attack: the Spiral Rite's knock, owner's pick: "more like a crunch") (e.charged ? hx.heavy : hx.light)();
           }, e.charged ? 430 : 210);
           if (e.charged && e.side === 0) pop(R.MOVES[att.el][1] + '!', R.ELEMENT_COLOR[att.el]);
         } else if (e.type === 'telegraph') { q('.btele').hidden = false; q('.btele').textContent = '!'; sfx('portal', 0.35); hx.warning(); setTimeout(() => { q('.btele').hidden = true; }, e.left * 1000); }
@@ -210,7 +210,7 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
       setTimeout(() => {
         const box = document.createElement('div'); box.className = 'bend';
         box.innerHTML = `<h2 style="color:${result === 'win' ? '#ffcf2e' : '#ff9dba'}">${{ win: 'Victory!', lose: 'Your team fainted', timeout: "Time's up!", run: 'You ran away' }[result]}</h2><button class="pill play" style="font-size:28px;padding:8px 40px 12px">Continue</button>`;
-        el.appendChild(box); if (result === 'win') { sfx('burst', 0.55); voice('yay', 0.7); hx.success(); } else { sfx('breakout', 0.4); hx.warning(); }
+        el.appendChild(box); if (result === 'win') { sfx('win', 0.5); voice('yay', 0.7); hx.success(); } // (a tiny victory fanfare: services.js 'win') else { sfx('breakout', 0.4); hx.warning(); }
         box.querySelector('button').onclick = () => { sfx('button', 0.35); st.stop(); el.remove(); app.inBattle = false; playMusic('map'); res({ result, battle: b }); };
       }, result === 'run' ? 0 : 900);
     }
