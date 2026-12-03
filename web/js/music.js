@@ -57,7 +57,7 @@ function tick() {
 }
 /** Switch to a track (or null for silence), with a short fade. */
 export function playMusic(name) {
-  if (name === cur && track) return; cur = name;
+  if (name && name === cur && track) return; cur = name; // (null always stops: Music off used to be ignored here, owner: "in Settings music off doesn't stop the music")
   const a = audioOut(); if (!a) return; // starts once the player has tapped
   const { ac, master } = a;
   if (bus) { const old = bus; old.gain.cancelScheduledValues(ac.currentTime); old.gain.setTargetAtTime(0, ac.currentTime, 0.2); setTimeout(() => old.disconnect(), 1500); }
