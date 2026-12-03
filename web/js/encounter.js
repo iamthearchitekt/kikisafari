@@ -243,13 +243,21 @@ export class Encounter {
   // it, and the light fades away to show it settling into place (owner: "make the transition from the capture to the
   // captured Kiki display not so jarring" ... "make it a purple light"). It is drawn by the page, not the 3D scene, so it
   // stays smooth on a busy phone. bloom.full resolves once the light covers the whole screen.
+  // (in the colour of the stone that was thrown, owner: "make the color burst of the catch correspond to the Moon, Star,
+  // Rune Stone colors": hot core, bright, deep, deepest, then the edge's colour as r,g,b)
+  static BLOOM = {
+    rune: ['#f1e2ff', '#c38bff', '#9d4dff', '#8a3dff', '122,44,240'],
+    moon: ['#e8f7ff', '#a6dfff', '#4bb6ff', '#2f8fe8', '30,120,225'],
+    star: ['#fffbe8', '#ffe58c', '#ffc23d', '#f2a100', '235,150,0'],
+  };
   bloomFrom(obj, ms) {
     const W = innerWidth, H = innerHeight, p = obj.getWorldPosition(new THREE.Vector3()).project(this.camera);
     const x = Math.min(W, Math.max(0, (p.x + 1) / 2 * W)), y = Math.min(H, Math.max(0, (1 - p.y) / 2 * H)), R = Math.hypot(W, H) * 1.8;
     const b = document.createElement('div'); b.className = 'catch-bloom'; $('overlay').appendChild(b);
     // (a hot lavender core, then deep purple out to the edge: solid out to 60% of the way, so at full size it covers the
     // screen wherever the stone was)
-    const draw = r => { b.style.background = `radial-gradient(circle ${r}px at ${x}px ${y}px, #f1e2ff 0, #c38bff ${r * 0.05}px, #9d4dff ${r * 0.2}px, #8a3dff ${r * 0.6}px, rgba(122,44,240,.5) ${r * 0.8}px, rgba(122,44,240,0) ${r}px)`; };
+    const [c0, c1, c2, c3, e] = Encounter.BLOOM[this.stoneId] || Encounter.BLOOM.rune;
+    const draw = r => { b.style.background = `radial-gradient(circle ${r}px at ${x}px ${y}px, ${c0} 0, ${c1} ${r * 0.05}px, ${c2} ${r * 0.2}px, ${c3} ${r * 0.6}px, rgba(${e},.5) ${r * 0.8}px, rgba(${e},0) ${r}px)`; };
     if (reducedMotion()) { draw(R); b.full = b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, fill: 'forwards' }).finished; }
     else { const t0 = performance.now(); b.full = new Promise(res => { const f = () => { const k = Math.min(1, (performance.now() - t0) / ms); draw(R * (0.03 + 0.97 * k * k * k)); if (k < 1) requestAnimationFrame(f); else res(); }; f(); }); }
     this.bloom = b;
@@ -578,7 +586,9 @@ export class Encounter {
       case 'burst':
         // caught: the rune flares, two ripples race out, and the stone bursts in a shower of light
         this.bloomFrom(st, d * 1000);
-        st.userData.flash(6); this.sparkles.burst(st.position.clone().setY(st.position.y + 0.03), 30, 0x7a00ff, 0.04, 0.9, 0.8); this.sparkles.burst(st.position.clone(), 16, 0xffd966, 0.03, 0.7, 0.7);
+        // (the sparkles in the stone's colour too: purple, blue or gold)
+        { const [main, second] = { moon: [0x2fc4ff, 0xbfe8ff], star: [0xffb000, 0xfff2a8] }[this.stoneId] || [0x7a00ff, 0xffd966];
+          st.userData.flash(6); this.sparkles.burst(st.position.clone().setY(st.position.y + 0.03), 30, main, 0.04, 0.9, 0.8); this.sparkles.burst(st.position.clone(), 16, second, 0.03, 0.7, 0.7); }
         this.sparkles.burst(st.position.clone().setY(st.position.y + 0.05), 24, 0xffffff, 0.03, 1.2, 0.6);
         if (this.rg) { this.rg.userData.pulse(this.now); setTimeout(() => this.rg && this.rg.userData.pulse(this.now), 140); }
         await this.anim(d, k => { st.scale.setScalar((1 + (1 - Math.pow(1 - k, 3)) * 0.6) * (1 - k)); if (this.rg) this.rg.userData.k = 1.6 + 2.4 * Math.sin(Math.min(1, k * 1.6) * Math.PI / 2) * (1 - k); });
