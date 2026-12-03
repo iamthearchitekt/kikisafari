@@ -25,8 +25,19 @@ export function addAura(kiki, element, reduced = false) {
   dotTex ||= tex([[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,.6)'], [1, 'rgba(255,255,255,0)']]);
   const mid = BODY_H * 0.47;
   // the glow behind
-  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: L.glow, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
+  // (a flat sheet of light turned to face the camera, fading out as it nears the ground: a plain sprite was sliced off by
+  // the ground in front of Kiki in a hard line at its feet; owner: "the glow has a hard cut off facing the player")
+  const hu = { map: { value: glowTex }, color: { value: new THREE.Color(L.glow) }, opacity: { value: 0.8 }, ground: { value: 0 }, fade: { value: 0.3 } };
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: hu, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vUv; varying float vY; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: 'uniform sampler2D map; uniform vec3 color; uniform float opacity, ground, fade; varying vec2 vUv; varying float vY; void main(){ vec4 t = texture2D(map, vUv); gl_FragColor = vec4(color * t.rgb * t.a * opacity * smoothstep(ground, ground + fade, vY), 1.); }' }));
   halo.position.y = mid; halo.scale.setScalar(5.2); halo.renderOrder = -1; g.add(halo);
+  const hq = new THREE.Quaternion(), hv = new THREE.Vector3(), hs = new THREE.Vector3();
+  halo.onBeforeRender = (r, sc, cam) => {
+    // face the camera, and know where the ground is (Kiki's feet) and how tall Kiki is, in the world
+    g.getWorldQuaternion(hq); halo.quaternion.copy(hq.invert().multiply(cam.quaternion)); halo.updateMatrixWorld();
+    kiki.getWorldPosition(hv); kiki.getWorldScale(hs); hu.ground.value = hv.y; hu.fade.value = BODY_H * 0.55 * hs.y;
+  };
   // the rim on Kiki's own outline (its own copies of its materials, so other screens' Kikis are untouched)
   const rim = new THREE.Vector3(...L.rim), rimK = { value: 1.25 };
   kiki.traverse(o => {
@@ -57,7 +68,7 @@ export function addAura(kiki, element, reduced = false) {
     group: g,
     set visible(v) { g.visible = v; rimK.value = v ? 1.25 : 0; },
     update(dt, t) {
-      halo.material.opacity = 0.72 + 0.18 * Math.sin(t * (L.kind === 'crackle' ? 7 : 2.2)) + (L.kind === 'rise' ? 0.06 * Math.sin(t * 13) : 0); // (fire flickers)
+      hu.opacity.value = 0.72 + 0.18 * Math.sin(t * (L.kind === 'crackle' ? 7 : 2.2)) + (L.kind === 'rise' ? 0.06 * Math.sin(t * 13) : 0); // (fire flickers)
       halo.scale.setScalar(5.2 * (1 + 0.05 * Math.sin(t * 1.7)));
       for (let i = 0; i < n; i++) {
         const p = P[i];
