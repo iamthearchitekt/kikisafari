@@ -3,7 +3,8 @@
 import * as THREE from '../vendor/three.module.min.js';
 import * as C from './core.js';
 import * as R from './rules.js';
-import { makeKiki, makeEgg, KikiMotion, portrait, EGG_COLORS, Sparkles, kikiLights } from './art.js';
+import { makeKiki, makeEgg, KikiMotion, portrait, EGG_COLORS, Sparkles, kikiLights, makeRuneGlow, vortexify } from './art.js';
+import { makeFx } from './stopfx.js';
 import { $, toast, panel, hx, sfx, voice, settings, reducedMotion, wait, debug } from './services.js';
 import { liveStage, levelUps, guide, confirm } from './ui.js';
 
@@ -114,26 +115,63 @@ export function hatchShow(app, egg) {
     const rw = R.EGG_REWARD[egg.km]; p.sprouts += rw.sprouts; p.fluff[R.familyOf(egg.sp)] = (p.fluff[R.familyOf(egg.sp)] || 0) + rw.fluff;
     const ups = R.giveXp(p, rw.xp + (first ? R.XP.newSpecies : 0)); app.save();
     const el = document.createElement('div'); el.className = 'celebrate hatch';
-    el.innerHTML = `<h2 style="font-size:40px">Oh?</h2><div class="hatch-stage"></div><div class="hatch-info" style="visibility:hidden"><div class="lines sticker"><div class="got" style="justify-content:center;font-family:Lilita One;font-size:24px">${esc(v.name)}${first ? ' <span class="new-chip">NEW</span>' : ''}</div><div class="got" style="justify-content:center">${elChip(v.element)} POWER ${R.power(k)}</div><div class="got" style="justify-content:center;gap:14px;font-size:16px"><span>+${rw.xp + (first ? R.XP.newSpecies : 0)} XP</span><span>+${rw.sprouts} Sprouts</span><span>+${rw.fluff} ${R.fluffName(R.familyOf(egg.sp))}</span></div></div><button class="pill play" style="font-size:28px;padding:8px 40px 12px">Hello!</button></div>`;
+    el.innerHTML = `<div class="hatch-mist"></div><h2 style="font-size:40px">Oh?</h2><div class="hatch-stage"><div class="hatch-disc"></div></div><div class="hatch-info" style="visibility:hidden"><div class="lines sticker"><div class="got" style="justify-content:center;font-family:Lilita One;font-size:24px">${esc(v.name)}${first ? ' <span class="new-chip">NEW</span>' : ''}</div><div class="got" style="justify-content:center">${elChip(v.element)} POWER ${R.power(k)}</div><div class="got" style="justify-content:center;gap:14px;font-size:16px"><span>+${rw.xp + (first ? R.XP.newSpecies : 0)} XP</span><span>+${rw.sprouts} Sprouts</span><span>+${rw.fluff} ${R.fluffName(R.familyOf(egg.sp))}</span></div></div><button class="pill play" style="font-size:28px;padding:8px 40px 12px">Hello!</button></div>`;
     $('overlay').appendChild(el); sfx('wobble', 0.4);
-    let eggObj, kiki, motion, sparkles, t0 = performance.now(), phase = 0;
+    // The hatch in the purple light (owner: "let's also use those shaders to enhance the hatching sequences"): the glowing
+    // rune from under the Rune Stone lies under the egg and lights up as it starts to shake, each wobble sending a ripple
+    // of light across it; the egg glows purple from inside, pulsing faster as it shakes harder; the supply stop's violet
+    // mist winds up round it. Then the mist flashes out in a shockwave and the purple light swells to fill the screen
+    // (the egg turns into the Kiki behind it), and as it fades the Kiki is there, dancing on the glowing rune.
+    const reduced = reducedMotion(), WOBBLE = reduced ? 1.2 : 2.6;
+    let eggObj, kiki, motion, sparkles, rune, eggGlow, t0 = performance.now(), phase = 0, lastSpin = 0, spin = 0, burstAt = -9;
+    const G = { k: 0.3, fade: 1 }, clock = () => (performance.now() - t0) / 1000;
+    const fx = reduced ? null : makeFx(el.querySelector('.hatch-mist'), 'hatch-fx', { alpha: true }), disc = el.querySelector('.hatch-disc');
     const st = liveStage(el.querySelector('.hatch-stage'), (scene, cam, r) => {
       cam.position.set(0, 0.7, 3.4); cam.lookAt(0, 0.55, 0); kikiLights(scene, r, 1.3, new THREE.Vector3(0, 0.55, 0));
-      eggObj = makeEgg(egg.km, 1.1); scene.add(eggObj); sparkles = new Sparkles(scene);
+      eggObj = makeEgg(egg.km, 1.1); scene.add(eggObj); sparkles = new Sparkles(scene); eggGlow = vortexify(eggObj);
+      rune = makeRuneGlow(1.9, { alpha: true }); rune.position.y = 0.006; scene.add(rune);
       kiki = makeKiki(egg.sp, 0.9, !!rec.sparkle); kiki.visible = false; scene.add(kiki); motion = new KikiMotion(kiki, reducedMotion);
       return { update(dt) {
-        const t = (performance.now() - t0) / 1000;
-        if (phase === 0) { const amp = Math.min(0.35, 0.05 + t * 0.07), sp = 6 + t * 3; eggObj.rotation.z = Math.sin(t * sp) * amp * (Math.sin(t * 1.7) > -0.3 ? 1 : 0.2); if (Math.floor(t * 2) !== Math.floor((t - dt) * 2)) { hx.tick(); sfx('wobble', 0.25, 1 + t * 0.1); } }
+        const t = clock();
+        if (phase === 0) {
+          const amp = Math.min(0.35, 0.05 + t * 0.07), sp = 6 + t * 3, k = Math.min(1, t / WOBBLE); eggObj.rotation.z = Math.sin(t * sp) * amp * (Math.sin(t * 1.7) > -0.3 ? 1 : 0.2);
+          if (Math.floor(t * 2) !== Math.floor((t - dt) * 2)) { hx.tick(); sfx('wobble', 0.25, 1 + t * 0.1); rune.userData.pulse(t); }
+          G.k = 0.35 + 2.2 * k * k; eggGlow.glow((0.12 + 0.55 * k * k) * (0.75 + 0.25 * Math.sin(t * (6 + 14 * k))), t);
+        }
+        spin += dt * (0.8 + 4 * Math.min(1, t / WOBBLE)); rune.userData.update(t); rune.userData.k = G.k;
         motion.update(dt); sparkles.update(dt);
       } };
     });
+    // the mist, drawn by the page each frame until the screen closes
+    const mist = () => {
+      if (!el.isConnected) { if (fx) fx.dispose(); return; }
+      const t = clock(), age = t - burstAt, charge = phase === 0 ? 0.15 + 0.75 * Math.min(1, t / WOBBLE) : 0.35;
+      if (fx) fx.draw(t, charge, age >= 0 && age < 2.5 ? age : -1, spin, G.fade, disc);
+      requestAnimationFrame(mist);
+    };
+    requestAnimationFrame(mist);
+    // the purple light swelling out of the egg to fill the screen (as at a catch)
+    const swell = ms => {
+      const b = document.createElement('div'); b.className = 'hatch-bloom'; el.appendChild(b);
+      const er = el.getBoundingClientRect(), dr = disc.getBoundingClientRect(), x = dr.left + dr.width / 2 - er.left, y = dr.top + dr.height / 2 - er.top, R = Math.hypot(er.width, er.height) * 1.8;
+      const draw = rr => { b.style.background = `radial-gradient(circle ${rr}px at ${x}px ${y}px, #f1e2ff 0, #c38bff ${rr * 0.05}px, #9d4dff ${rr * 0.2}px, #8a3dff ${rr * 0.6}px, rgba(122,44,240,.5) ${rr * 0.8}px, rgba(122,44,240,0) ${rr}px)`; };
+      if (reduced) { draw(R); return b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, fill: 'forwards' }).finished.then(() => b); }
+      const s0 = performance.now(), r0 = dr.width / 2 / R;
+      return new Promise(res => { const f = () => { const k = Math.min(1, (performance.now() - s0) / ms); draw(R * (r0 + (1 - r0) * k * k * k)); if (k < 1) requestAnimationFrame(f); else res(b); }; f(); });
+    };
     (async () => {
-      await wait(reducedMotion() ? 1200 : 2600); phase = 1;
+      await wait(reduced ? 1200 : 2600); phase = 1;
+      // the burst: the mist flashes out, the light swells (the egg becomes the Kiki behind it), then fades away
+      burstAt = clock(); rune.userData.pulse(clock()); G.k = 4; sfx('burst', 0.55); hx.success();
+      const b = await swell(450);
+      eggObj.visible = false; eggGlow.glow(0); kiki.visible = true; G.k = 1.4; sparkles.burst(new THREE.Vector3(0, 0.6, 0.3), 30, 0xffffff, 0.08, 1.4, 0.9); sparkles.burst(new THREE.Vector3(0, 0.6, 0.3), 18, 0xc38bff, 0.07, 1.1, 0.8);
       el.querySelector('h2').textContent = rec.sparkle ? '✦ Sparkle! ✦' : 'It hatched!';
-      eggObj.visible = false; kiki.visible = true; sparkles.burst(new THREE.Vector3(0, 0.6, 0.3), 30, 0xffffff, 0.08, 1.4, 0.9); sparkles.burst(new THREE.Vector3(0, 0.6, 0.3), 18, 0xffcf2e, 0.07, 1.1, 0.8);
-      sfx('burst', 0.55); hx.success(); voice('yay', 0.8); motion.play(motion.randomDance());
+      voice('yay', 0.8); motion.play(motion.randomDance()); G.fade = 0.6;
+      // (the light stays up until the Kiki has been drawn, so even a slow phone never shows the egg again)
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+      b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 800, delay: 120, easing: 'ease-out', fill: 'forwards' }).finished.then(() => b.remove());
       el.querySelector('.hatch-info').style.visibility = '';
-      el.querySelector('.hatch-info button').onclick = async () => { sfx('button', 0.35); st.stop(); el.remove(); did(app, { type: 'hatch' }); await levelUps(app, ups); res(); };
+      el.querySelector('.hatch-info button').onclick = async () => { sfx('button', 0.35); st.stop(); if (fx) fx.dispose(); el.remove(); did(app, { type: 'hatch' }); await levelUps(app, ups); res(); };
     })();
   });
 }
