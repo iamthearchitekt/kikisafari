@@ -5,7 +5,7 @@
 //   Ember: rising embers · Water: bubbles · Leaf: floating leaves · Spark: crackles · Stone: drifting grit · Moon: motes.
 // The aura is added to Kiki's root, so it grows and shrinks with Kiki (in Kiki's own units: about 2.4 tall, 2.2 wide).
 import * as THREE from '../vendor/three.module.min.js';
-import { BODY_H } from './art.js';
+import { BODY_H, lightOnly } from './art.js';
 
 const LOOK = {
   Ember: { glow: 0xff6a1a, rim: [1.0, 0.45, 0.12], cols: [0xffd23f, 0xff8a1f, 0xff4d1a], n: 26, size: 0.034, kind: 'rise', speed: [1.1, 1.9] },
@@ -28,10 +28,10 @@ export function addAura(kiki, element, reduced = false) {
   // (a flat sheet of light turned to face the camera, fading out as it nears the ground: a plain sprite was sliced off by
   // the ground in front of Kiki in a hard line at its feet; owner: "the glow has a hard cut off facing the player")
   const hu = { map: { value: glowTex }, color: { value: new THREE.Color(L.glow) }, opacity: { value: 0.8 }, ground: { value: 0 }, fade: { value: 0.3 } };
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: hu, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), lightOnly(new THREE.ShaderMaterial({ uniforms: hu, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 vUv; varying float vY; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: 'uniform sampler2D map; uniform vec3 color; uniform float opacity, ground, fade; varying vec2 vUv; varying float vY; void main(){ vec4 t = texture2D(map, vUv); gl_FragColor = vec4(color * t.rgb * t.a * opacity * smoothstep(ground, ground + fade, vY), 1.); }' }));
-  halo.position.y = mid; halo.scale.setScalar(5.2); halo.renderOrder = -1; g.add(halo);
+    fragmentShader: 'uniform sampler2D map; uniform vec3 color; uniform float opacity, ground, fade; varying vec2 vUv; varying float vY; void main(){ vec4 t = texture2D(map, vUv); vec3 c = clamp(color * t.rgb * t.a * opacity * smoothstep(ground, ground + fade, vY), 0., 1.); gl_FragColor = vec4(c, max(c.r, max(c.g, c.b))); }' })));
+  halo.position.y = mid; halo.scale.setScalar(5.2); halo.renderOrder = -1; halo.userData.noVortex = true; g.add(halo); // (left as it is when a battle's defeat twists the Kiki)
   const hq = new THREE.Quaternion(), hv = new THREE.Vector3(), hs = new THREE.Vector3();
   halo.onBeforeRender = (r, sc, cam) => {
     // face the camera, and know where the ground is (Kiki's feet) and how tall Kiki is, in the world

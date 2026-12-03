@@ -1137,12 +1137,21 @@ export function makePortal(size = 1) {
  *  the ground needs to glow and do a cool shader animation"): a ring of runes turning round it, spiral arms of
  *  ultraviolet light winding in, a bright heart under the stone, and a ripple of light racing out across the ground on
  *  each knock. Lies flat; size is its width (m). glow.k sets how bright, glow.pulse(time) sends a ripple, glow.update(time). */
-export function makeRuneGlow(size = 1.2, { alpha = false } = {}) {
-  // (alpha: light only, see-through where it's dark, for drawing over the page: the Spiral Rite)
-  const u = { t: { value: 0 }, k: { value: 0 }, P: { value: new THREE.Vector4(-9, -9, -9, -9) }, A: { value: alpha ? 1 : 0 } };
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+/**
+ * Glow that only adds light (owner: "I just did a battle against my friend and there's this weird black geometry rising
+ * behind the foliage and ground"): plain additive blending also wrote the glow's whole sheet as solid, so wherever the
+ * picture behind was see-through (the sky in battles, the camera picture in AR) the sheet showed up as a black block. With
+ * this, a glow shader writes its light as its own see-through-ness too (gl_FragColor = vec4(c, max of c)), and adds both.
+ */
+export function lightOnly(mat) {
+  mat.blending = THREE.CustomBlending; mat.blendEquation = THREE.AddEquation;
+  mat.blendSrc = mat.blendDst = mat.blendSrcAlpha = mat.blendDstAlpha = THREE.OneFactor; return mat;
+}
+export function makeRuneGlow(size = 1.2) {
+  const u = { t: { value: 0 }, k: { value: 0 }, P: { value: new THREE.Vector4(-9, -9, -9, -9) } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `uniform float t, k, A; uniform vec4 P; varying vec2 vUv;
+    fragmentShader: `uniform float t, k; uniform vec4 P; varying vec2 vUv;
       float rip(float r, float age){ if (age < 0. || age > 1.3) return 0.; return exp(-pow((r - age * .9) * 16., 2.)) * (1. - age / 1.3); }
       void main(){
         vec2 c = vUv * 2. - 1.; float r = length(c); if (r > 1.) discard; float a = atan(c.y, c.x);
@@ -1153,9 +1162,9 @@ export function makeRuneGlow(size = 1.2, { alpha = false } = {}) {
         float w = rip(r, t - P.x) + rip(r, t - P.y) + rip(r, t - P.z) + rip(r, t - P.w);
         vec3 uvc = vec3(.46, .12, 1.), hot = vec3(.82, .66, 1.);
         vec3 col = uvc * (ring * .9 + runes * 1.1 + arms * .55) * k + hot * core * k + mix(uvc, hot, .45) * w * 1.6;
-        vec3 o = col * smoothstep(1., .82, r); if (A > .5) { o = clamp(o, 0., 1.); gl_FragColor = vec4(o, max(o.r, max(o.g, o.b))); } else gl_FragColor = vec4(o, 1.);
+        vec3 o = clamp(col * smoothstep(1., .82, r), 0., 1.); gl_FragColor = vec4(o, max(o.r, max(o.g, o.b))); // (light only: see lightOnly)
       }` }));
-  m.rotation.x = -Math.PI / 2; m.renderOrder = 3; m.material.premultipliedAlpha = alpha;
+  lightOnly(m.material); m.rotation.x = -Math.PI / 2; m.renderOrder = 3;
   let n = 0;
   m.userData = { u, get k() { return u.k.value; }, set k(v) { u.k.value = v; },
     pulse(time) { const v = u.P.value; ['x', 'y', 'z', 'w'].forEach((c, i) => { if (i === n % 4) v[c] = time; }); n++; },
