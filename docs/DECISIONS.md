@@ -953,3 +953,36 @@ agreed ("sounds great"), shown as pictures, then "push it".
   with the purple light swelling to fill the screen before the result; a weak one lets the light die down. Both lights
   are drawn see-through where they're dark (a new option of each), so the map still shows faintly behind, as before.
   The rules, the countdown, the words and the beat dots are unchanged.
+
+## 55. Glows that only add light, a refined spiral, mountains, a magical hatch, new sounds, stone-coloured bursts (owner)
+
+- Black block in battles (owner: "I just did a battle against my friend and there's this weird black geometry rising
+  behind the foliage and ground"): the glow behind each Kiki (aura.js) and the glowing rune (art.js makeRuneGlow) were
+  drawn with plain additive blending, which also wrote their whole sheet as solid; in battles the sky behind is
+  see-through (the battle's camera sees 30 m, the sky dome is 70 m out), so the sheet showed as a black block, and the
+  same could happen over the camera picture in AR. Now they only add light (art.js lightOnly: the glow's light is also
+  its see-through-ness, and both add). Measured on a raid: near-black pixels in the sky went from 24% to 0.1%.
+- Spiral Rite (owner: "it still needs the classic spiral glowing in the middle", then "the spiral reads crudely, refine
+  it"): the Rite's old spiral is back in the middle of the rune as a fine ribbon of light that starts as a thread and
+  widens as it winds out, both ends fading softly (a wide glow, a softer one, the violet line and a thin bright core),
+  swelling with the beat. Its taps (owner: "the tap sucks", picked C of three): a glint and a ring for a Perfect, a softer
+  glint for a Good. The knock on each beat stays (and is now also the battle attack sound: "they can share it").
+- Mountains (owner: "in the non-AR 3D environment can we put a mountain in the skyline? and some lower mountain hills",
+  then "don't make the big mountain pointy and don't make them too dark", "no snow", "it's an Appalachian mountain"):
+  AR-off catches only (not battles). A broad rounded mountain with a few soft summits, about 80 degrees wide, a little to
+  the right of where Kiki appears (the phone's view is narrow), and two rings of lower ridges all round, in flat hazy
+  blue-greens mottled like a forest canopy, paler and bluer further away, hazier at their feet (meadow.js mountains).
+  They show when the phone is held about level; looking down at Kiki the trees fill the top of the screen.
+- Hatching (owner: "let's also use those shaders to enhance the hatching sequences"; plan agreed: "yes I like all of
+  that, do it"): the glowing rune lies under the egg and lights up as it shakes, each wobble sending a ripple across it;
+  the egg glows purple from inside, pulsing faster; the violet mist winds up round it; then the mist flashes out, the
+  purple light swells to fill the screen, the egg becomes the Kiki behind it (the light stays up until the Kiki has been
+  drawn), and as it fades the Kiki dances on the glowing rune.
+- Sounds (owner's picks from rendered options): a bonk when the stone hits Kiki (a soft low thump and a rubbery boink
+  together; the sound player can now low-pass its noise, for thumps and crunches); the twinkle before the caught screen
+  is quieter, four soft fairy tings rising ("too loud, and it kind of sucks", picked A, "but invert it, make it go up");
+  battle attacks use the Spiral Rite's knock (charged moves keep their burst); winning a battle plays a tiny chiptune
+  fanfare of our own with a bonus sparkle ("a tiny little victory sound, like after he gets the flag").
+- Stone colours (owner: "make the color burst of the catch correspond to the Moon, Star, Rune Stone colors, so the
+  purple is the Rune Stone's, blue and yellowish for the other two"): the light that swells out of the stone and the
+  burst's sparkles are purple for a Rune Stone, sky blue for a Moon Stone and gold for a Star Stone.
