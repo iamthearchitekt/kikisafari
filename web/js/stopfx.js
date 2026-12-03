@@ -12,7 +12,7 @@ import { sfx, vibe, shake } from './services.js';
 
 const VS = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }';
 const FS = `precision highp float;
-uniform vec2 uC; uniform float uR, uT, uCharge, uBurst, uSpin, uFade;
+uniform vec2 uC; uniform float uR, uT, uCharge, uBurst, uSpin, uFade, uA;
 float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // (noise that wraps round the circle, N cells a turn: plain noise of the angle leaves a seam on the left)
 float n(vec2 p, float N){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); float a = mod(i.x, N), b = mod(i.x + 1., N); return mix(mix(h(vec2(a, i.y)), h(vec2(b, i.y)), f.x), mix(h(vec2(a, i.y + 1.)), h(vec2(b, i.y + 1.)), f.x), f.y); }
@@ -42,7 +42,10 @@ void main(){
     col += white * exp(-r * 1.3) * exp(-uBurst * 6.) * 1.2 + mix(uv, blue, .5) * exp(-r * .6) * exp(-uBurst * 3.) * 1.4;
     col += mix(uv, violet, .6) * pow(.5 + .5 * sin(a * 18. + uBurst * 2.5), 14.) * exp(-uBurst * 2.2) * smoothstep(.3, 1.1, r) * smoothstep(5.5, 1., r) * 1.8;
   }
-  gl_FragColor = vec4(col * uFade, 1.);
+  // (opaque, for screen-blending; or, with uA, light that is see-through where it's dark: premultiplied, so it adds
+  // its light over whatever is under the canvas, like screen, without blending)
+  vec3 o = clamp(col * uFade, 0., 1.);
+  gl_FragColor = vec4(o, uA > .5 ? max(o.r, max(o.g, o.b)) : 1.);
 }`;
 
 /** Spin the stone (`disc`) with the full build-up and climax over `root` (the supply stop screen). `dir` is the swipe's
@@ -89,9 +92,9 @@ export function stopClimax(root, disc, { dir = 1, reduced = false, onClimax = ()
 
 /** The shader overlay: a canvas over the whole screen, screen-blended (black adds nothing). Also used by the catch
  *  (encounter.js), centred on the portal. */
-export function makeFx(root, cls = 'stop-fx') {
+export function makeFx(root, cls = 'stop-fx', { alpha = false } = {}) {
   const c = document.createElement('canvas'); c.className = cls; root.appendChild(c);
-  const gl = c.getContext('webgl', { alpha: false, antialias: false, premultipliedAlpha: false, powerPreference: 'high-performance' });
+  const gl = c.getContext('webgl', { alpha, antialias: false, premultipliedAlpha: alpha, powerPreference: 'high-performance' });
   if (!gl) { c.remove(); return null; }
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
   const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
@@ -99,8 +102,9 @@ export function makeFx(root, cls = 'stop-fx') {
   gl.useProgram(pr);
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  const U = n => gl.getUniformLocation(pr, n), u = { C: U('uC'), R: U('uR'), T: U('uT'), Ch: U('uCharge'), B: U('uBurst'), S: U('uSpin'), F: U('uFade') };
+  const U = n => gl.getUniformLocation(pr, n), u = { C: U('uC'), R: U('uR'), T: U('uT'), Ch: U('uCharge'), B: U('uBurst'), S: U('uSpin'), F: U('uFade'), A: U('uA') };
   const scale = Math.min(1.25, (devicePixelRatio || 1) * 0.6); // soft light needs few pixels
+  gl.uniform1f(u.A, alpha ? 1 : 0);
   return {
     draw(t, charge, burst, spin, fade, disc) {
       const w = Math.round(c.clientWidth * scale), h = Math.round(c.clientHeight * scale);

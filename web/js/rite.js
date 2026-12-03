@@ -1,75 +1,132 @@
 // The Spiral Rite at a Rune Circle: the rune pulses to the beat, a ring of UV light closes on it each beat, and you
 // tap as it lands. Since Phase 3 circles are won in battle; the Rite attunes you for Sprouts once a day per circle.
+// Its look (owner: "the Spiral Rite needs all the cool new shader FX in purple we've added, it's very bland right now"):
+// the glowing rune from under the Rune Stone (art.js makeRuneGlow), seen from straight above, pulsing on every beat;
+// round it the supply stop's ultraviolet mist (stopfx.js makeFx), its spiral arms winding and its rim brightening as
+// your attunement builds. A Perfect sends a ripple of light across the rune and a flash and shockwave through the mist,
+// a Good a ripple; a miss dims the light a moment. The closing rings are rings of light. A good attunement ends with the
+// purple light swelling to fill the screen (as at a catch); a weak one lets the light die down.
 import * as C from './core.js';
-import { $, hx, sfx, voice, panel } from './services.js';
+import { $, hx, sfx, voice, panel, reducedMotion } from './services.js';
+import { makeRuneGlow } from './art.js';
+import { makeFx } from './stopfx.js';
+import { liveStage } from './ui.js';
+
+// Where the closing rings land: the rune's bright outer ring, as a share of the rune picture's half-width.
+const LAND = 0.578;
 
 export function spiralRite(app, circle, onDone) {
   const rite = new C.SpiralRite(), el = document.createElement('div'); el.className = 'rite';
-  el.innerHTML = `<h2>The Spiral Rite</h2><div class="keeper">${circle.name}</div>
+  el.innerHTML = `<div class="rite-mist"></div><div class="rite-rune"></div><div class="rite-disc"></div>
+    <h2>The Spiral Rite</h2><div class="keeper">${circle.name}</div>
     <canvas width="720" height="720"></canvas><div class="judge"></div><div class="score">Attunement 0</div><div class="beats">${'<i></i>'.repeat(rite.beats)}</div>
     <div class="tip">Tap anywhere as each ring lands on the rune</div>`;
   $('overlay').appendChild(el);
   const cv = el.querySelector('canvas'), g = cv.getContext('2d'), judge = el.querySelector('.judge'), score = el.querySelector('.score'), dots = el.querySelectorAll('.beats i');
-  const t0 = performance.now() / 1000; let pulse = 0, lastBeat = -1, done = false;
+  const t0 = performance.now() / 1000, clock = () => performance.now() / 1000 - t0, reduced = reducedMotion();
+  let pulse = 0, lastBeat = -1, done = false, last = performance.now();
+  // The light: the rune's brightness (k), a flare after each beat and hit, a dip after a miss, the mist's last flash
+  // (when it started), how far its arms have turned (and a kick to turn them faster), and its fade.
+  const L = { k: 1.1, flare: 0, dim: 0, burstAt: -9, spin: 0, kick: 0, fade: 1 };
+
+  // the mist over the whole screen (see-through where it's dark, so the map still shows faintly behind the Rite, as
+  // before), centred on the rune's ring
+  const fx = reduced ? null : makeFx(el.querySelector('.rite-mist'), 'rite-fx', { alpha: true }), disc = el.querySelector('.rite-disc');
+  // the rune, seen from straight above (its outer ring is where the closing rings land)
+  let rune = null;
+  const stage = liveStage(el.querySelector('.rite-rune'), (scene, cam) => {
+    rune = makeRuneGlow(2 * LAND / 0.5, { alpha: true }); scene.add(rune);
+    cam.position.set(0, 1 / Math.tan(15 * Math.PI / 180), 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0);
+    return { update: () => { rune.userData.update(clock()); rune.userData.k = L.k; rune.scale.setScalar(1 + pulse); } };
+  });
+  const close = () => { stage.stop(); if (fx) fx.dispose(); el.remove(); };
 
   const onTap = e => {
     if (done) return; e.preventDefault();
-    const r = rite.tap(performance.now() / 1000 - t0);
+    const r = rite.tap(clock());
     if (r) mark(r.beat, r.judgement);
   };
   el.addEventListener('pointerdown', onTap);
 
   function mark(i, j) {
-    if (j === 'perfect') { dots[i].style.background = '#c77dff'; judge.textContent = 'Perfect!'; judge.style.color = '#ffcf2e'; hx.medium(); sfx('hit', 0.45); pulse = 0.16; }
-    else if (j === 'good') { dots[i].style.background = '#36b6ff'; judge.textContent = 'Good'; judge.style.color = '#36b6ff'; hx.light(); sfx('tick', 0.4); pulse = 0.09; }
-    else { dots[i].style.background = 'rgba(255,255,255,.08)'; judge.textContent = ''; }
+    const t = clock();
+    if (j === 'perfect') {
+      dots[i].style.background = '#c77dff'; judge.textContent = 'Perfect!'; judge.style.color = '#ffcf2e'; hx.medium(); sfx('hit', 0.45); pulse = 0.16;
+      L.flare = 1; L.kick = 1; L.burstAt = t; if (rune) rune.userData.pulse(t);
+    } else if (j === 'good') {
+      dots[i].style.background = '#36b6ff'; judge.textContent = 'Good'; judge.style.color = '#36b6ff'; hx.light(); sfx('tick', 0.4); pulse = 0.09;
+      L.flare = Math.max(L.flare, 0.6); L.kick = Math.max(L.kick, 0.4); if (rune) rune.userData.pulse(t);
+    } else { dots[i].style.background = 'rgba(255,255,255,.08)'; judge.textContent = ''; L.dim = 0.55; }
   }
 
-  function spiral(cx, cy, R, w, color) {
-    g.beginPath(); for (let i = 0; i <= 160; i++) { const t = i / 160, a = t * 2.5 * Math.PI * 2, r = R * (0.08 + 0.92 * t); i ? g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r) : g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
-    g.strokeStyle = color; g.lineWidth = w; g.lineCap = 'round'; g.stroke();
+  // a ring of light closing on the rune: a soft violet glow round a bright core (layered strokes: cheap on a phone)
+  function ring(cx, cy, R, a) {
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (const [w, c, o] of [[34, '120,50,255', 0.14], [22, '140,70,255', 0.22], [12, '178,107,255', 0.4], [4, '242,228,255', 1]]) { g.strokeStyle = `rgba(${c},${a * o})`; g.lineWidth = w; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke(); }
+    g.restore();
   }
 
   function frame() {
-    if (done) return;
-    const t = performance.now() / 1000 - t0, S = 720, cx = S / 2, cy = S / 2;
-    const beat = Math.floor((t - rite.leadIn) / rite.interval + 1e-4);
-    if (beat >= 0 && beat < rite.beats && beat !== lastBeat) { lastBeat = beat; sfx('wobble', 0.35, 1.25); pulse = Math.max(pulse, 0.06); }
-    for (const m of rite.advance(t)) mark(m, 'miss');
-    pulse = Math.max(0, pulse - 0.016);
-    g.clearRect(0, 0, S, S);
-    // the rune
-    const s = 1 + pulse;
-    g.save(); g.translate(cx, cy); g.scale(s, s); g.translate(-cx, -cy);
-    const glow = g.createRadialGradient(cx, cy, 120, cx, cy, 300); glow.addColorStop(0, 'rgba(122,0,255,.55)'); glow.addColorStop(1, 'rgba(122,0,255,0)');
-    g.fillStyle = glow; g.beginPath(); g.arc(cx, cy, 300, 0, 7); g.fill();
-    g.fillStyle = '#241a4e'; g.beginPath(); g.arc(cx, cy, 200, 0, 7); g.fill();
-    spiral(cx, cy, 165, 40, 'rgba(122,0,255,.5)'); spiral(cx, cy, 165, 24, '#7a00ff'); spiral(cx, cy, 165, 9, '#d9a8ff');
-    g.strokeStyle = '#7a00ff'; g.lineWidth = 12; g.beginPath(); g.arc(cx, cy, 208, 0, 7); g.stroke();
-    g.restore();
-    // closing rings for the next three beats
-    let shown = 0;
-    for (let i = 0; i < rite.beats && shown < 3; i++) {
-      if (rite.results[i]) continue;
-      const until = rite.beatTime(i) - t; if (until > rite.interval * 3 || until < -0.16) continue;
-      const k = Math.max(0, Math.min(1, until / (rite.interval * 3)));
-      g.strokeStyle = `rgba(217,168,255,${1 - k * 0.85})`; g.lineWidth = 10; g.beginPath(); g.arc(cx, cy, Math.min(352, 208 * (1 + k * 2.2)), 0, 7); g.stroke(); shown++;
+    if (!el.isConnected) { stage.stop(); if (fx) fx.dispose(); return; }
+    const ms = performance.now(), dt = Math.min(0.05, (ms - last) / 1000); last = ms;
+    const t = clock(), S = 720, cx = S / 2, cy = S / 2;
+    if (!done) {
+      const beat = Math.floor((t - rite.leadIn) / rite.interval + 1e-4);
+      if (beat >= 0 && beat < rite.beats && beat !== lastBeat) { lastBeat = beat; sfx('wobble', 0.35, 1.25); pulse = Math.max(pulse, 0.06); L.flare = Math.max(L.flare, 0.35); }
+      for (const m of rite.advance(t)) mark(m, 'miss');
     }
-    if (t < rite.leadIn) { const n = Math.ceil((rite.leadIn - t) / rite.interval); if (n >= 1 && n <= 3) { g.fillStyle = '#ffcf2e'; g.font = '160px "Lilita One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 12; g.strokeStyle = '#18237a'; g.strokeText(n, cx, cy); g.fillText(n, cx, cy); } }
-    score.textContent = 'Attunement ' + rite.attunement;
-    if (t >= rite.duration) return finish();
+    pulse = Math.max(0, pulse - dt); L.flare = Math.max(0, L.flare - dt * 2.2); L.dim = Math.max(0, L.dim - dt * 1.5); L.kick = Math.max(0, L.kick - dt * 1.5);
+    L.spin += dt * (0.9 + 5 * L.kick);
+    if (!done) L.k = (1.1 + L.flare * 2.4) * (1 - L.dim);
+    const charge = Math.min(1, 0.18 + 0.72 * rite.attunement / 100 + 0.25 * L.flare) * (1 - L.dim * 0.6), age = t - L.burstAt;
+    if (fx) fx.draw(t, charge, age >= 0 && age < 2.5 ? age : -1, L.spin, L.fade, disc);
+    g.clearRect(0, 0, S, S);
+    if (!done) {
+      // closing rings for the next three beats
+      let shown = 0;
+      for (let i = 0; i < rite.beats && shown < 3; i++) {
+        if (rite.results[i]) continue;
+        const until = rite.beatTime(i) - t; if (until > rite.interval * 3 || until < -0.16) continue;
+        const k = Math.max(0, Math.min(1, until / (rite.interval * 3)));
+        ring(cx, cy, Math.min(352, S / 2 * LAND * (1 + k * 2.2)), 1 - k * 0.85); shown++;
+      }
+      if (t < rite.leadIn) { const n = Math.ceil((rite.leadIn - t) / rite.interval); if (n >= 1 && n <= 3) { g.fillStyle = '#ffcf2e'; g.font = '160px "Lilita One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 12; g.strokeStyle = '#18237a'; g.strokeText(n, cx, cy); g.fillText(n, cx, cy); } }
+      score.textContent = 'Attunement ' + rite.attunement;
+      if (t >= rite.duration) finish();
+    }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 
-  function finish() {
-    done = true; el.removeEventListener('pointerdown', onTap);
+  // ease the light from where it is to (k, fade) over ms
+  const settle = (k, fade, ms) => new Promise(res => { const k0 = L.k, f0 = L.fade, s = performance.now(); const f = () => { const e = Math.min(1, (performance.now() - s) / ms), q = e * (2 - e); L.k = k0 + (k - k0) * q; L.fade = f0 + (fade - f0) * q; if (e < 1 && el.isConnected) requestAnimationFrame(f); else res(); }; f(); });
+
+  // the purple light swelling out of the rune to fill the screen (the catch's light, encounter.js bloomFrom)
+  function swell(ms) {
+    const b = document.createElement('div'); b.className = 'rite-bloom'; el.appendChild(b);
+    const er = el.getBoundingClientRect(), dr = disc.getBoundingClientRect(), x = dr.left + dr.width / 2 - er.left, y = dr.top + dr.height / 2 - er.top, R = Math.hypot(er.width, er.height) * 1.8;
+    const draw = r => { b.style.background = `radial-gradient(circle ${r}px at ${x}px ${y}px, #f1e2ff 0, #c38bff ${r * 0.05}px, #9d4dff ${r * 0.2}px, #8a3dff ${r * 0.6}px, rgba(122,44,240,.5) ${r * 0.8}px, rgba(122,44,240,0) ${r}px)`; };
+    if (reduced) { draw(R); return b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, fill: 'forwards' }).finished.then(() => b); }
+    const s = performance.now(), r0 = dr.width / 2 / R;
+    return new Promise(res => { const f = () => { const k = Math.min(1, (performance.now() - s) / ms); draw(R * (r0 + (1 - r0) * k * k * k)); if (k < 1) requestAnimationFrame(f); else res(b); }; f(); });
+  }
+
+  async function finish() {
+    done = true; el.removeEventListener('pointerdown', onTap); g.clearRect(0, 0, 720, 720);
     const att = rite.attunement;
-    if (att >= 60) { hx.success(); sfx('burst', 0.55); voice('yay'); } else { hx.warning(); sfx('breakout', 0.45); voice('awww'); }
+    if (att >= 60) {
+      hx.success(); sfx('burst', 0.55); voice('yay'); L.burstAt = clock(); L.kick = 1.5; if (rune) rune.userData.pulse(clock());
+      settle(4, 1, 650); const b = await swell(650);
+      settle(1.4, 0.8, 900); // (a soft afterglow behind the result)
+      b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 800, delay: 100, easing: 'ease-out', fill: 'forwards' }).finished.then(() => b.remove());
+    } else {
+      hx.warning(); sfx('breakout', 0.45); voice('awww');
+      await settle(0.35, 0.25, 800); // the light dies down
+    }
     const p = panel(`<h2 style="color:#7a00ff">${att >= 85 ? 'Perfectly attuned!' : att >= 60 ? 'Nicely attuned!' : 'A little out of tune'}</h2>
       <p style="font-size:20px">Attunement <b>${att}</b></p>
       <div class="stack"><button class="pill" id="rite-ok">Done</button><button class="pill small cream" id="rite-again">Try again</button></div>`);
-    p.root.querySelector('#rite-ok').onclick = () => { p.close(); el.remove(); onDone(att); };
-    p.root.querySelector('#rite-again').onclick = () => { p.close(); el.remove(); spiralRite(app, circle, onDone); };
+    p.root.querySelector('#rite-ok').onclick = () => { p.close(); close(); onDone(att); };
+    p.root.querySelector('#rite-again').onclick = () => { p.close(); close(); spiralRite(app, circle, onDone); };
   }
 }

@@ -203,7 +203,14 @@ body:has(#enc-hud:not([hidden])) #toasts { bottom: auto; top: calc(var(--sat) + 
 .rite { position: absolute; inset: 0; background: rgba(18, 5, 51, .74); color: #fff; text-align: center; }
 .rite h2 { margin: calc(var(--sat) + 18px) 0 0; font-family: 'Lilita One'; font-weight: 400; font-size: 40px; color: #c77dff; -webkit-text-stroke: 3px var(--navy); paint-order: stroke fill; text-shadow: 0 5px 0 var(--navy); }
 .rite .keeper { font-size: 16px; margin-top: 4px; }
-.rite canvas { position: absolute; left: 50%; top: 52%; width: min(92vw, 60vh); height: min(92vw, 60vh); transform: translate(-50%, -50%); }
+.rite > canvas { position: absolute; left: 50%; top: 52%; width: min(92vw, 60vh); height: min(92vw, 60vh); transform: translate(-50%, -50%); }
+/* its light (rite.js): the ultraviolet mist over the whole screen (light only: see-through where dark) and the glowing
+   rune under the rings (the same); .rite-disc marks the rune's ring for the mist; .rite-bloom is the purple light at the end */
+.rite .rite-mist, .rite .rite-bloom { position: absolute; inset: 0; pointer-events: none; }
+.rite .rite-fx { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rite .rite-rune { position: absolute; left: 50%; top: 52%; width: min(92vw, 60vh); height: min(92vw, 60vh); transform: translate(-50%, -50%); pointer-events: none; }
+.rite .rite-rune canvas { width: 100%; height: 100%; display: block; }
+.rite .rite-disc { position: absolute; left: 50%; top: 52%; width: calc(min(92vw, 60vh) * .578); height: calc(min(92vw, 60vh) * .578); transform: translate(-50%, -50%); pointer-events: none; }
 .rite .judge { position: absolute; left: 0; right: 0; top: 74%; font-family: 'Lilita One'; font-size: 40px; -webkit-text-stroke: 3px var(--navy); paint-order: stroke fill; text-shadow: 0 5px 0 var(--navy); }
 .rite .score { position: absolute; left: 0; right: 0; top: 81%; font-family: 'Lilita One'; font-size: 28px; }
 .rite .beats { position: absolute; left: 0; right: 0; bottom: calc(var(--sab) + 60px); display: flex; gap: 6px; justify-content: center; }
