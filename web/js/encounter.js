@@ -521,6 +521,9 @@ export class Encounter {
     if (this.raid ? this.raidStones <= 0 : !(app.progress.items[this.stoneId] > 0)) this.outOfStones();
   }
 
+  /** The stone's two colours (owner: purple for the rune stone, blue and yellow-ish for the other two). */
+  stoneCols() { return { moon: [0x2fc4ff, 0xbfe8ff], star: [0xffb000, 0xfff2a8] }[this.stoneId] || [0x7a00ff, 0xffd966]; }
+
   async beat(s, hitPoint) {
     const d = s.dur, c = this.center, toCam = new THREE.Vector3(-c.x, 0, -c.z).normalize();
     const portalPos = c.clone().addScaledVector(toCam, -0.06).add(new THREE.Vector3(0, 0.02, 0)), hover = c.clone().addScaledVector(toCam, 0.14);
@@ -532,7 +535,7 @@ export class Encounter {
         return this.anim(d, k => st.position.lerpVectors(hitPoint, hover, 1 - Math.pow(1 - k, 3)));
       case 'portalOpen':
         this.motion.stop(); this.motion.idling = false; this.portal.position.copy(portalPos); this.portal.userData.target = 1;
-        this.sparkles.burst(portalPos, 10, 0x7a00ff, 0.03, 0.35, 0.6);
+        { const [m1, m2] = this.stoneCols(); this.sparkles.burst(portalPos, 10, m1, 0.03, 0.35, 0.6); this.sparkles.dust(portalPos, 10, { color: m2, size: 0.02, radius: 0.12, life: 1.2 }); }
         this.startFx(); if (!this.vortex) this.vortex = vortexify(this.kiki);
         return this.anim(d, (k, dt, t) => {
           st.position.copy(hover).y += Math.sin(t * 12) * 0.006; st.userData.body.rotation.set(-1.2, t * 5, 0);
@@ -541,7 +544,12 @@ export class Encounter {
         });
       case 'suck': {
         this.portal.userData.boost = 1;
-        this.sparkles.implode(portalPos, 0.35, 26, 0x7a00ff, 0.028, d); this.sparkles.implode(portalPos, 0.25, 12, 0x8c59ff, 0.02, d * 0.9);
+        const [m1, m2] = this.stoneCols(), dustIn = { main: 'star', cols: [m1, m2, 0xffffff], extra: 'dot', extraCols: [m1], extraSize: 0.8 };
+        this.sparkles.implode(portalPos, 0.35, 26, m1, 0.028, d); this.sparkles.implode(portalPos, 0.25, 12, m2, 0.02, d * 0.9);
+        // (owner: "make sure these carry over"; its aura's flames, bubbles, leaves… swirl in with it, with the stone's star dust)
+        this.sparkles.shapes(this.center, 14, this.v.element, { size: 0.045, life: d * 1.2, spread: 0.2, sink: portalPos });
+        const swirlIn = dt => { if (Math.random() < dt * 26) this.sparkles.shapes(this.center, 1, this.v.element, { size: 0.04, life: 0.7, spread: 0.22, sink: portalPos, extra: false });
+          if (Math.random() < dt * 30) this.sparkles.shapes(this.center, 1, dustIn, { size: 0.03, life: 0.6, spread: 0.28, sink: portalPos }); };
         // Jumanji: Kiki twists into the swirl like water down a drain, edges smearing into spiral arms, until it's gone
         const start = this.kiki.position.clone(), s0 = this.scale, rot0 = this.kiki.rotation.clone();
         if (this.aura) this.aura.visible = false; // (into the portal: the aura goes with it)
@@ -550,7 +558,7 @@ export class Encounter {
         this.kiki.updateMatrixWorld(true);
         if (this.fxS) { this.fxS.to = 1; this.fxS.spinV = 5; }
         await this.anim(reduced ? d : d * 1.25, (k, dt, t) => {
-          const e = k * k * (3 - 2 * k);
+          const e = k * k * (3 - 2 * k); if (k < 0.85) swirlIn(dt);
           this.vortex.glow(0.6 + 0.8 * e, t);
           if (reduced) { this.kiki.scale.setScalar(s0 * (1 - e)); return; }
           this.vortex.set(Math.min(1, e * 1.08), centre, axis, t);
@@ -563,13 +571,17 @@ export class Encounter {
         return;
       }
       case 'seal':
-        this.portal.userData.target = 0; this.portal.userData.boost = 0; st.userData.flash(3.5); this.sparkles.implode(hover, 0.12, 14, 0x7a00ff, 0.02, d);
+        this.portal.userData.target = 0; this.portal.userData.boost = 0; st.userData.flash(3.5); this.sparkles.implode(hover, 0.12, 14, this.stoneCols()[0], 0.02, d);
         if (this.fxS) { this.fxS.burst = 0; this.fxS.spinV = 1; }
         return this.anim(d, () => {});
       case 'drop': {
         const from = st.position.clone(), to = new THREE.Vector3(from.x, -EYE + STONE_R * 0.42, from.z);
         await this.anim(d, k => { const kk = Math.min(1, k / 0.7); st.position.lerpVectors(from, to, kk * kk).y += k < 0.7 ? 0 : Math.sin((k - 0.7) / 0.3 * Math.PI) * 0.025; });
         st.quaternion.setFromEuler(new THREE.Euler(0, Math.atan2(-toCam.x, -toCam.z), 0)); st.userData.body.rotation.set(0, 0, 0);
+        // (it lands with weight: a thud, a puff of dust off the ground and a ring of the stone's star dust)
+        this.sparkles.shapes(to.clone().setY(-EYE + 0.01), 9, { main: 'puff', cols: [0xcbb595, 0xb8a27e] }, { size: 0.05, speed: 0.35, life: 0.8, extra: false });
+        this.sparkles.dust(to.clone().setY(-EYE + 0.03), 10, { color: this.stoneCols()[1], size: 0.018, radius: 0.08, life: 1 });
+        if (!reduced) shake($('game'), 5, 180); hx.medium(); sfx('wobble', 0.25, 0.7);
         // it lands, and lights up: its spiral glows and a rune of light opens on the ground under it
         st.userData.glowK = 1; st.userData.hold = 0.8; st.userData.flash(2.5);
         if (!this.rg) { this.rg = makeRuneGlow(1.3); this.group.add(this.rg); }
@@ -588,7 +600,11 @@ export class Encounter {
         this.bloomFrom(st, d * 1000);
         // (the sparkles in the stone's colour too: purple, blue or gold)
         { const [main, second] = { moon: [0x2fc4ff, 0xbfe8ff], star: [0xffb000, 0xfff2a8] }[this.stoneId] || [0x7a00ff, 0xffd966];
-          st.userData.flash(6); this.sparkles.burst(st.position.clone().setY(st.position.y + 0.03), 30, main, 0.04, 0.9, 0.8); this.sparkles.burst(st.position.clone(), 16, second, 0.03, 0.7, 0.7); }
+          st.userData.flash(6); this.sparkles.burst(st.position.clone().setY(st.position.y + 0.03), 30, main, 0.04, 0.9, 0.8); this.sparkles.burst(st.position.clone(), 16, second, 0.03, 0.7, 0.7);
+          // (more magic, owner: embers and star dust in the stone's colours, and star dust drifting down after to settle)
+          const at = st.position.clone().setY(st.position.y + 0.04);
+          this.sparkles.embers(at, 22, { color: main, size: 0.03, spread: 0.12, rise: 0.5, life: 1.4 }); this.sparkles.dust(at, 26, { color: second, size: 0.022, radius: 0.22, life: 1.8 });
+          this.sparkles.shapes(at.clone().setY(at.y + 0.18), 22, { main: 'star', cols: [main, second, 0xffffff], extra: 'dot', extraCols: [second], extraSize: 0.6 }, { size: 0.028, speed: 0.35, life: 2.4, spread: 0.22, motion: 'settle' }); }
         this.sparkles.burst(st.position.clone().setY(st.position.y + 0.05), 24, 0xffffff, 0.03, 1.2, 0.6);
         if (this.rg) { this.rg.userData.pulse(this.now); setTimeout(() => this.rg && this.rg.userData.pulse(this.now), 140); }
         await this.anim(d, k => { st.scale.setScalar((1 + (1 - Math.pow(1 - k, 3)) * 0.6) * (1 - k)); if (this.rg) this.rg.userData.k = 1.6 + 2.4 * Math.sin(Math.min(1, k * 1.6) * Math.PI / 2) * (1 - k); });
@@ -597,7 +613,7 @@ export class Encounter {
         // broke out: the light goes out of the stone and the rune under it
         st.userData.hold = 0; if (this.rg) { const k0 = this.rg.userData.k; this.anim(0.3, k => { if (this.rg) this.rg.userData.k = k0 * (1 - k); }).then(() => { if (this.rg) this.rg.visible = false; }); }
         const sp = st.position.clone().add(new THREE.Vector3(0, 0.12, 0)); this.portal.position.copy(sp); this.portal.userData.open = 0.6; this.portal.userData.target = 0;
-        st.visible = false; this.sparkles.burst(sp, 18, 0x7a00ff, 0.035, 0.8, 0.6); this.kiki.visible = true; if (this.aura) this.aura.visible = true;
+        st.visible = false; this.sparkles.burst(sp, 18, this.stoneCols()[0], 0.035, 0.8, 0.6); this.kiki.visible = true; if (this.aura) this.aura.visible = true;
         await this.anim(d, k => { this.kiki.scale.setScalar(this.scale * Math.max(0.0001, easeOutBack(k, 2.4))); this.kiki.position.copy(this.home).y += Math.sin(k * Math.PI) * 0.12; });
         this.kiki.scale.setScalar(this.scale); this.kiki.position.copy(this.home); st.visible = true;
         return;

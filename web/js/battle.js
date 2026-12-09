@@ -11,6 +11,7 @@ import { spiralRite } from './rite.js';
 import { meadow } from './meadow.js';
 import { addAura } from './aura.js';
 import { quickAttack, chargedAttack } from './attacks.js';
+import { movesOf } from './moves.js';
 import { snapshot } from './online.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -74,7 +75,7 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
     let A, B, sparkles, motA, motB, cam, flashA = 0, flashB = 0, slide = 0, slideTo = 0;
     // the attacks playing (attacks.js); while a charged one plays the battle waits (cine), and what it did is shown when
     // it lands (cineHold: the HP bars wait, and any events after it, like a faint, wait in queued)
-    const fxs = [], queued = []; let cine = 0, cineHold = false, camK = 0, camBase = null;
+    const fxs = [], queued = []; let cine = 0, cineHold = false, camK = 0, camBase = null, hold = 0;
     const PA = new THREE.Vector3(-0.42, 0, 1.15), PB = new THREE.Vector3(0.38, 0, -1.5); // (standing on the ground: no daises, owner)
     const st = liveStage(q('.bstage'), (scene, c, r) => {
       // Portrait phones see a narrow slice, so the camera pulls back and widens until both sides fit.
@@ -89,6 +90,7 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
       kikiLights(scene, r, 2.6, new THREE.Vector3(0, 0.5, -0.2)); md.group.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.geometry.type === 'CircleGeometry') o.receiveShadow = true; });
       sparkles = new Sparkles(scene);
       return { update(dt, t) {
+        if (hold > 0) { hold -= dt; dt = 0; } // (the hit-stop)
         for (let i = fxs.length - 1; i >= 0; i--) { const e = fxs[i]; e.t += dt; if (!e.hit && e.t >= e.fx.impact) { e.hit = true; e.onImpact(); } if (!e.fx.update(dt)) { fxs.splice(i, 1); if (e.onEnd) e.onEnd(); } }
         // (a charged attack: the camera pushes in on the two of them, and back out after)
         camK += ((cine ? 1 : 0) - camK) * Math.min(1, dt * 4);
@@ -175,18 +177,19 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
       if (b.me) q('.b-me').innerHTML = card(b.me, 0); if (b.them) q('.b-them').innerHTML = card(b.them, 1); // (not .me: that's the map's round explorer button)
       const left = Math.max(0, Math.ceil(b.time - b.t)); q('.btimer').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
       const e = b.me ? b.me.energy : 0; q('.cfill').style.setProperty('--e', Math.min(1, e / R.CHARGED.cost));
-      q('.charge b').textContent = b.me ? (e >= R.CHARGED.cost ? R.MOVES[b.me.el][1] + '!' : R.MOVES[b.me.el][1]) : ''; q('.charge').classList.toggle('ready', e >= R.CHARGED.cost);
+      q('.charge b').textContent = b.me ? movesOf(b.me.sp).charged + (e >= R.CHARGED.cost ? '!' : '') : ''; q('.charge').classList.toggle('ready', e >= R.CHARGED.cost);
     };
     const handle = evs => {
       for (const e of evs) {
         if (cineHold) { queued.push(e); continue; } // (after a charged attack, until it lands)
         if (e.type === 'hit') {
           const target = e.side ? 0 : 1, att = e.side ? b.them : b.me, el2 = (e.side ? b.sides[1][b.cur[1]] : b.sides[0][b.cur[0]]).el;
-          const ak = e.side ? B : A, tk = e.side ? A : B, ah = ak ? ak.userData.h : 0.7, th = tk ? tk.userData.h : 0.7;
+          const ak = e.side ? B : A, tk = e.side ? A : B, ah = ak ? ak.userData.h : 0.7, th = tk ? tk.userData.h : 0.7, mv = movesOf(att.sp);
           const from = (ak ? ak.position : e.side ? PB : PA).clone().setY(ah * 0.5), to = (tk ? tk.position : e.side ? PA : PB).clone().setY(th * 0.5);
           const way = new THREE.Vector3(to.x - from.x, 0, to.z - from.z).normalize(), jolt = (k, d, amp, dur) => { if (k && !k.userData.defeat) k.userData.jolt = { d, amp, dur, t: 0 }; };
           if (!e.charged) jolt(ak, way, 0.16, 0.2); // (the attacker lunges)
           const impact = () => {
+            hold = e.charged ? 0.13 : 0.035; // (hit-stop: everything freezes for a split second as it lands, so the hit has weight)
             if (target) flashB = 1; else flashA = 1;
             jolt(tk, way, e.charged ? 0.22 : 0.1, e.charged ? 0.4 : 0.22); // (the foe is knocked back)
             float(target, '-' + e.dmg, target ? '#fff27a' : '#ff9dba');
@@ -199,9 +202,10 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
           (e.side ? motB : motA).play((e.side ? motB : motA).tinyHops());
           if (e.charged) {
             cine++; cineHold = true; q('.bdim').classList.add('on');
-            fxs.push({ t: 0, fx: chargedAttack(scene, sparkles, fxApi, el2, from, to, ah), onImpact: impact, onEnd: () => { cine = Math.max(0, cine - 1); if (!cine) q('.bdim').classList.remove('on'); } });
-          } else fxs.push({ t: 0, fx: quickAttack(scene, sparkles, el2, from, to, ah), onImpact: impact });
-          if (e.charged && e.side === 0) pop(R.MOVES[att.el][1] + '!', R.ELEMENT_COLOR[att.el]);
+            fxs.push({ t: 0, fx: chargedAttack(scene, sparkles, fxApi, el2, from, to, ah, mv.look), onImpact: impact, onEnd: () => { cine = Math.max(0, cine - 1); if (!cine) q('.bdim').classList.remove('on'); } });
+          } else fxs.push({ t: 0, fx: quickAttack(scene, sparkles, el2, from, to, ah, mv.look), onImpact: impact });
+          // (its family's own move: its name on screen, yours or the foe's)
+          if (e.charged) pop((e.side ? 'Foe’s ' : '') + mv.charged + '!', R.ELEMENT_COLOR[att.el]);
         } else if (e.type === 'telegraph') { q('.btele').hidden = false; q('.btele').textContent = '!'; sfx('portal', 0.35); hx.warning(); setTimeout(() => { q('.btele').hidden = true; }, e.left * 1000); }
         else if (e.type === 'dodge') { slideTo = slide > 0 ? -0.55 : 0.55; sfx('throw', 0.3); }
         else if (e.type === 'faint') { const m = e.side ? motB : motA, k = e.side ? B : A; m.stop(); startDefeat(e.side, k); sfx(e.side ? 'suck' : 'breakout', 0.4); }

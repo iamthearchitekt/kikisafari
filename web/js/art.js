@@ -1377,11 +1377,13 @@ const SHAPES = {
   moon: () => paintShape(x => { const m = document.createElement('canvas'); m.width = m.height = 64; const y = m.getContext('2d'); y.fillStyle = '#fff'; y.beginPath(); y.arc(31, 33, 20, 0, 7); y.fill();
     y.globalCompositeOperation = 'destination-out'; y.beginPath(); y.arc(41, 26, 17, 0, 7); y.fill(); x.shadowColor = '#fff'; x.shadowBlur = 9; x.drawImage(m, 0, 0); }),
   star: () => sparkTexture(), // a four-point twinkle
+  // a soft puff of dust (a picture, not light)
+  puff: () => paintShape(x => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 30); g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(0.5, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }),
 };
 const _shape = {};
 /** One of the elements' particle shapes: flame, dot, bubble, bolt, leaf, shard, moon, star (aura.js, attacks.js). */
 export const elementShape = k => _shape[k] ||= SHAPES[k]();
-export const SOLID_SHAPES = new Set(['leaf', 'shard']); // (pictures, not light)
+export const SOLID_SHAPES = new Set(['leaf', 'shard', 'puff']); // (pictures, not light)
 /** Each element's two particle shapes and colours, as in its aura: the same little flames, bubbles, crackles, leaves,
  *  rock chips and crescents fly out of its attacks and its defeat (owner: "make sure these carry over into attacks"). */
 export const ELEMENT_FX = {
@@ -1410,7 +1412,7 @@ export function pointLayer(scene, map, max = 128, { solid = false } = {}) {
     done(n) { geo.setDrawRange(0, n); for (const k of ['position', 'tint', 'size', 'alpha', 'spin']) geo.attributes[k].needsUpdate = true; },
     dispose() { scene.remove(pts); geo.dispose(); mat.dispose(); } };
 }
-const HOT = new THREE.Color(0xfff2b0), COOL = new THREE.Color(0xb3200a), _c = new THREE.Color();
+const HOT = new THREE.Color(0xfff2b0), COOL = new THREE.Color(0xb3200a), _c = new THREE.Color(), _v3 = new THREE.Vector3();
 /** Little additive stars: bursts outward, or streams inward to a point (the portal's pull); and now embers (rising,
  *  flickering, cooling from yellow through orange to red) and star dust (fine motes twinkling as they drift). */
 export class Sparkles {
@@ -1438,18 +1440,27 @@ export class Sparkles {
   /** An element's own shapes flying out of a point (and, with extra, its second shape): flames, bubbles, crackles,
    *  leaves, rock chips, crescents (ELEMENT_FX). Each moves its own way: flames and bubbles rise, leaves flutter down,
    *  rock chips fall and bounce, crackles flicker where they are, stars and crescents drift and twinkle. */
-  shapes(at, count, el, { size = 0.1, speed = 1.5, life = 0.9, extra = true } = {}) {
-    const F = ELEMENT_FX[el] || ELEMENT_FX.Leaf, pace = F.pace || 1;
-    const add = (sh, n, cols, sz, sp, lf) => { for (let i = 0, m = this._n(n); i < m; i++) {
-      const v = new THREE.Vector3().randomDirection().multiplyScalar(sp * (0.35 + Math.random() * 0.65)); v.y = Math.abs(v.y) * 0.8 + sp * 0.2;
-      this.live.push({ k: 3, sh, p: at.clone(), v, col: new THREE.Color(cols[i % cols.length]), size: sz * (0.7 + Math.random() * 0.6), age: 0, life: lf * (0.7 + Math.random() * 0.6), seed: Math.random() * 9, rot: Math.random() * 6.28, rv: (Math.random() - 0.5) * 8 }); } };
+  //  el: an element's name, or a shape set like ELEMENT_FX's ({ main, cols, extra, extraCols, extraSize, pace }).
+  //  motion: move them all one way ('settle': drift slowly down, twinkling); spread: start scattered round `at`;
+  //  sink: instead pull them in, spiralling, into that point (a portal).
+  shapes(at, count, el, { size = 0.1, speed = 1.5, life = 0.9, extra = true, motion = null, spread = 0, sink = null } = {}) {
+    const F = typeof el === 'string' ? ELEMENT_FX[el] || ELEMENT_FX.Leaf : el, pace = F.pace || 1;
+    const add = (sh, n, cols, sz, sp, lf) => { if (!sh) return; for (let i = 0, m = this._n(n); i < m; i++) {
+      const p = at.clone(); if (spread) p.add(new THREE.Vector3().randomDirection().multiplyScalar(spread * (0.5 + Math.random() * 0.5)));
+      let v = new THREE.Vector3().randomDirection().multiplyScalar(sp * (0.35 + Math.random() * 0.65)); v.y = Math.abs(v.y) * 0.8 + sp * 0.2;
+      if (sink) v = new THREE.Vector3().crossVectors(p.clone().sub(sink), new THREE.Vector3(0, 1, 0)).multiplyScalar(2.2); // (sideways: it spirals in)
+      this.live.push({ k: 3, sh, mv: sink ? 'pull' : motion || sh, sink, p, v, col: new THREE.Color(cols[i % cols.length]), size: sz * (0.7 + Math.random() * 0.6), age: 0, life: lf * (0.7 + Math.random() * 0.6), seed: Math.random() * 9, rot: Math.random() * 6.28, rv: (Math.random() - 0.5) * 8 }); } };
     add(F.main, count, F.cols, size, speed * pace, life);
-    if (extra) add(F.extra, Math.ceil(count * 0.5), F.extraCols, size * F.extraSize, speed * 1.1, life * 0.8);
+    if (extra && F.extra) add(F.extra, Math.ceil(count * 0.5), F.extraCols, size * F.extraSize, speed * 1.1, life * 0.8);
   }
   _moveShape(q, dt, k) { // → [size, alpha, spin], colour in _c
     const v = q.v, w = q.age * 7 + q.seed; _c.copy(q.col);
     const go = (drag, fall) => { v.multiplyScalar(Math.max(0, 1 - dt * drag)); v.y -= fall * dt; q.p.addScaledVector(v, dt); };
-    switch (q.sh) {
+    switch (q.mv) {
+      case 'pull': { v.addScaledVector(_v3.subVectors(q.sink, q.p), 20 * dt); v.multiplyScalar(1 - dt * 3); q.p.addScaledVector(v, dt); const d = q.p.distanceTo(q.sink); // (drawn in and swallowed)
+        return [q.size * Math.min(1, d * 6 + 0.15), Math.min(1, k * 5) * Math.min(1, d * 12), q.rot + q.age * 6]; }
+      case 'settle': v.x += Math.sin(w * 0.4) * 0.05 * dt; go(2.2, 0.25); return [q.size, Math.min(1, k * 6) * (1 - k) * (0.4 + 0.6 * Math.abs(Math.sin(q.age * 5 + q.seed))), q.age]; // (star dust drifting down to settle)
+      case 'puff': go(3.5, -0.15); return [q.size * (0.6 + 1.2 * k), 0.6 * (1 - k), q.rot]; // (dust: spreading, rising a little, thinning out)
       case 'flame': v.x += Math.sin(w) * 0.6 * dt; go(2.5, -1.4); _c.copy(HOT).lerp(q.col, Math.min(1, k * 1.6)).lerp(COOL, Math.max(0, k * 3 - 2)); return [q.size * (1 - 0.35 * k), (1 - k * k) * (0.75 + 0.25 * Math.sin(q.age * 22 + q.seed)), 0.25 * Math.sin(w)];
       case 'dot': go(2, -0.6); _c.copy(HOT).lerp(q.col, Math.min(1, k * 2)); return [q.size * (1 - 0.5 * k), 1 - k, 0];
       case 'bubble': v.x += Math.sin(w) * 0.4 * dt; go(3, -0.5); return k > 0.85 ? [q.size * (1 + (k - 0.85) * 4), (1 - k) / 0.15, 0] : [q.size * (0.92 + 0.08 * Math.sin(q.age * 9 + q.seed)), Math.min(1, k * 8) * 0.95, 0];

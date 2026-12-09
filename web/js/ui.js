@@ -1,5 +1,6 @@
 // Phase 1 screens: the menu, your Kikis and their details (power up, evolve, send home), the Safari Log, the bag,
 // your explorer and outfits, level-up celebrations, spinning a supply stop, the nearby list and settings.
+import { movesOf } from './moves.js'; // (each family's own moves)
 import * as THREE from '../vendor/three.module.min.js';
 import * as C from './core.js';
 import * as R from './rules.js';
@@ -161,7 +162,7 @@ export function openKiki(app, uid, onChange = () => {}) {
       <div class="detail-power">POWER <b>${R.power(k)}</b></div>
       <div class="detail-name"><span>${k.sparkle ? '✦ ' : ''}${esc(kikiName(k))}</span><button data-nick aria-label="Rename">✏️</button></div>
       <div style="text-align:center;margin:-2px 0 6px">${elChip(v.element)} <span class="d" style="font-size:13px">strong vs ${R.STRONG[v.element].join(', ')} · weak to ${R.weakTo(v.element).join(', ')}</span></div>
-      ${(() => { const st2 = R.battleStats(k), hp = R.hpOf(k); return `<div class="hprow"><span>HP ${hp} / ${st2.maxHp}</span>${hp < st2.maxHp ? '<button class="mini" data-heal>Heal</button>' : ''}</div><div class="hpbar big"><i style="width:${hp / st2.maxHp * 100}%;background:${hp / st2.maxHp > 0.5 ? '#5fd34b' : hp / st2.maxHp > 0.2 ? '#ffcf2e' : '#ff4d4d'}"></i></div><div class="d" style="text-align:center;font-size:13px;margin:2px 0 8px">Moves: ${R.MOVES[v.element][0]} · ${R.MOVES[v.element][1]}${k.keeping ? ' · keeping a Rune Circle' : ''}</div>`; })()}
+      ${(() => { const st2 = R.battleStats(k), hp = R.hpOf(k); return `<div class="hprow"><span>HP ${hp} / ${st2.maxHp}</span>${hp < st2.maxHp ? '<button class="mini" data-heal>Heal</button>' : ''}</div><div class="hpbar big"><i style="width:${hp / st2.maxHp * 100}%;background:${hp / st2.maxHp > 0.5 ? '#5fd34b' : hp / st2.maxHp > 0.2 ? '#ffcf2e' : '#ff4d4d'}"></i></div><div class="d" style="text-align:center;font-size:13px;margin:2px 0 8px">Moves: ${movesOf(k.sp).quick} · ${movesOf(k.sp).charged}${k.keeping ? ' · keeping a Rune Circle' : ''}</div>`; })()}
       <div style="display:flex;justify-content:space-between;font-size:14px"><span>Level ${k.lvl}</span><span>max ${maxL}</span></div>
       <div class="lvlbar"><i style="width:${Math.min(100, k.lvl / maxL * 100)}%"></i></div>
       <div class="stats3">

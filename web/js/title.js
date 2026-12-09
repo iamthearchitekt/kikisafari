@@ -10,7 +10,7 @@ import { makeKiki, KikiMotion, makePortal, Sparkles, leafGeometry, plush } from 
 import { liveStage } from './ui.js';
 import { realTree, realFern, realBush, leafMass, taperedTube, barkMaterial, blade, lawn, grass, flower, mushrooms, radial, bake } from './foliage.js';
 import { light } from './lux.js';
-import { reducedMotion } from './services.js';
+import { reducedMotion, fxTier } from './services.js';
 import { kikiSize } from './core.js';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 
@@ -152,7 +152,7 @@ export function startTitle(host) {
     // The fly-out plays once (owner: "the opening sequence restarts and plays again every time I open the app. It
     // should play through once"): after that, the title opens with Kiki already in the clearing.
     let seen = false; try { seen = localStorage.getItem('kiki-intro-seen') === '1'; } catch (e) {}
-    k.visible = false; scene.add(k); const born = seen ? -10 : 0.7; let landed = false, fly = 0;
+    k.visible = false; scene.add(k); const born = seen ? -10 : 0.7; let landed = false, fly = 0, air = 0;
     window.kikiIntroPlaying = !seen; if (seen) portal.userData.open = 1; // the portal is already open too
     return { update(dt, t) {
       if (cam.aspect !== aspect) fit();
@@ -185,6 +185,11 @@ export function startTitle(host) {
         }
       }
       if ((fly -= dt) <= 0) { fly = 0.25; sparkles.burst(new THREE.Vector3((Math.random() - 0.5) * 6, -1 + Math.random() * 3.5, -1 + Math.random() * 3), 1, Math.random() < 0.5 ? 0xfff27a : 0xc4ff9a, 0.09, 0.15, 2.2); }
+      // the magic in the air, as in the meadow (owner: "particle embers, star dust", "more like magic and mysterious"):
+      // embers rising slowly from the ground, cooling as they go, and star dust twinkling as it drifts; fewer on a slow phone
+      if ((air -= dt) <= 0) { air = 0.16 / Math.max(0.4, fxTier()); const x = (Math.random() - 0.5) * 6.5, z = -1.2 + Math.random() * 3.6;
+        if (Math.random() < 0.45) sparkles.embers(new THREE.Vector3(x, -1.25, z), 1, { color: Math.random() < 0.5 ? 0xff8a1f : 0xffb000, size: 0.07, spread: 0.2, rise: 0.28, life: 3.6 });
+        else sparkles.dust(new THREE.Vector3(x, -1 + Math.random() * 3.6, z), 1, { color: [0xd9c4ff, 0x9fe8ff, 0xffd6f2, 0xfff0b0][Math.floor(Math.random() * 4)], size: 0.07, radius: 0.1, life: 3.2 }); }
       sparkles.update(dt);
     } };
   });
