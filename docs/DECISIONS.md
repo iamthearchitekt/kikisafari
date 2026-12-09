@@ -1048,3 +1048,18 @@ explorer's picture (as it always did) with your buddy's picture at your side, ge
 - The page of you and your buddy (owner: "buddy Kikis have to appear 50% larger next to their players", "stagger them a
   little behind the player avatar", "only when I view him on the page that shows us beside each other", "they are fine
   smaller on the map"): the buddy's picture half as big again, set a little behind you. The map buddy is unchanged.
+
+## 60. Magic in the air; the Portal Surge reminder 5 minutes before (owner)
+
+- Owner: "can we upgrade all the shader animations without overtaxing the game system?", "particle embers, star dust",
+  "these things mostly", "maybe bigger mushrooms", "more like magic and mysterious". Step 1:
+  - Particles batched (art.js pointLayer, Sparkles): every sparkle used to be its own sprite, drawn on its own, the
+    heaviest part of a big moment; now each kind of particle is one cloud of points drawn in one go. Sparkles can now
+    also make embers (rising, swaying, flickering, cooling from gold to red) and star dust (twinkling motes).
+  - A detail level (services.js fxTier): from how smoothly the phone has been drawing (the render loops note every
+    frame), less with Battery saver; particle counts follow it.
+  - The meadow (AR-off catches and battles): star dust drifting all round (twinkling stars and soft orbs, lavender,
+    cyan, pink and gold, strongest at night), embers rising slowly through it, and the glowing mushrooms about 1.7×
+    bigger with spores floating up from their caps in their own colours (meadow.js magicAir).
+- The Portal Surge reminder (owner: "change notifications from 10 mins to 5"): sent 5 minutes before each surge, and
+  it says so (netlify/functions/surge-reminder.mjs, server/push.mjs).
