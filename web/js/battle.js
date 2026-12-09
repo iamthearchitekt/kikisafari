@@ -98,6 +98,8 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
         for (const k of [A, B]) if (k && k.userData.defeat) defeatStep(k, dt);
         if (A && !A.userData.defeat) { A.position.set(PA.x + slide, PA.y, PA.z); slide += (slideTo - slide) * Math.min(1, dt * 14); if (Math.abs(slideTo) > 0 && Math.abs(slide - slideTo) < 0.02) slideTo = 0; A.scale.setScalar(A.userData.s * (1 + flashA * 0.12)); flashA = Math.max(0, flashA - dt * 4); motA.update(dt); }
         if (B && !B.userData.defeat) { B.scale.setScalar(B.userData.s * (1 + flashB * 0.12)); flashB = Math.max(0, flashB - dt * 4); motB.update(dt); }
+        // (a quick jolt: the attacker lunging at its foe, the foe knocked back by a hit)
+        for (const [k, base] of [[A, new THREE.Vector3(PA.x + slide, PA.y, PA.z)], [B, PB]]) { const j = k && k.userData.jolt; if (!j || k.userData.defeat) continue; j.t += dt; const f = Math.min(1, j.t / j.dur); k.position.copy(base).addScaledVector(j.d, j.amp * Math.sin(f * Math.PI)); if (f >= 1) { k.userData.jolt = null; k.position.copy(base); } }
         // (the attacks themselves play above, from fxs)
         sparkles.update(dt);
       }, scene };
@@ -182,8 +184,11 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
           const target = e.side ? 0 : 1, att = e.side ? b.them : b.me, el2 = (e.side ? b.sides[1][b.cur[1]] : b.sides[0][b.cur[0]]).el;
           const ak = e.side ? B : A, tk = e.side ? A : B, ah = ak ? ak.userData.h : 0.7, th = tk ? tk.userData.h : 0.7;
           const from = (ak ? ak.position : e.side ? PB : PA).clone().setY(ah * 0.5), to = (tk ? tk.position : e.side ? PA : PB).clone().setY(th * 0.5);
+          const way = new THREE.Vector3(to.x - from.x, 0, to.z - from.z).normalize(), jolt = (k, d, amp, dur) => { if (k && !k.userData.defeat) k.userData.jolt = { d, amp, dur, t: 0 }; };
+          if (!e.charged) jolt(ak, way, 0.16, 0.2); // (the attacker lunges)
           const impact = () => {
             if (target) flashB = 1; else flashA = 1;
+            jolt(tk, way, e.charged ? 0.22 : 0.1, e.charged ? 0.4 : 0.22); // (the foe is knocked back)
             float(target, '-' + e.dmg, target ? '#fff27a' : '#ff9dba');
             if (e.dodged) float(0, 'Dodged!', '#36b6ff');
             if (e.eff > 1) float(target, 'Super effective!', '#5fd34b'); else if (e.eff < 1) float(target, 'Not very effective', '#c4c8e0');
@@ -195,7 +200,7 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
           if (e.charged) {
             cine++; cineHold = true; q('.bdim').classList.add('on');
             fxs.push({ t: 0, fx: chargedAttack(scene, sparkles, fxApi, el2, from, to, ah), onImpact: impact, onEnd: () => { cine = Math.max(0, cine - 1); if (!cine) q('.bdim').classList.remove('on'); } });
-          } else fxs.push({ t: 0, fx: quickAttack(scene, sparkles, el2, from, to), onImpact: impact });
+          } else fxs.push({ t: 0, fx: quickAttack(scene, sparkles, el2, from, to, ah), onImpact: impact });
           if (e.charged && e.side === 0) pop(R.MOVES[att.el][1] + '!', R.ELEMENT_COLOR[att.el]);
         } else if (e.type === 'telegraph') { q('.btele').hidden = false; q('.btele').textContent = '!'; sfx('portal', 0.35); hx.warning(); setTimeout(() => { q('.btele').hidden = true; }, e.left * 1000); }
         else if (e.type === 'dodge') { slideTo = slide > 0 ? -0.55 : 0.55; sfx('throw', 0.3); }

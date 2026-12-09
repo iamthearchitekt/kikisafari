@@ -98,30 +98,44 @@ function ground(frag, color, size) {
   m.rotation.x = -Math.PI / 2; m.renderOrder = 5; m.userData.u = u; return m;
 }
 
-// ---------- the quick attacks: subtle ----------
+// ---------- the quick attacks: quick, but you see every hit ----------
+// (owner: "the small one sucks": a few tiny specks you could hardly see.) Now a real little shot in the Kiki's element
+// with a glowing comet trail, a flash where it lands, a mini shockwave on the ground, and the foe knocked back a little
+// (the battle does the knock-back and the attacker's lunge, battle.js jolt).
 const QUICK = {
-  Leaf: { map: leafTex, color: 0x5fd34b, n: 4, size: 0.12, spin: 6 },
-  Water: { map: dropTex, color: 0x7fd0ff, n: 5, size: 0.09, spin: 0 },
-  Ember: { map: dotTex, color: 0xff8a1f, n: 5, size: 0.14, spin: 0, glow: true },
-  Spark: { map: starTex, color: 0xfff27a, n: 4, size: 0.14, spin: 9, glow: true, zig: true },
-  Stone: { pebbles: true, color: 0xc9a06a, n: 4, size: 0.05 },
-  Moon: { map: starTex, color: 0xc9a4ff, n: 4, size: 0.12, spin: 4, glow: true },
+  Leaf: { color: 0x7fe05a, trail: 0x9fe85a, make: (h, sz) => [0, 1, 2].map(i => { const s = sprite(leafTex(), 0x6fd94a, sz * 0.62); h.g.add(s); return { o: s, spin: 14 + i * 3, off: new THREE.Vector3((i - 1) * sz * 0.3, (i % 2) * sz * 0.16, 0) }; }) },
+  Water: { color: 0x7fd0ff, trail: 0xbfeaff, make: (h, sz) => { const b = billboard(BUBBLE, 0x7fd0ff, sz * 0.75); b.material.uniforms.k.value = 1.6; h.g.add(b); const d = sprite(dropTex(), 0xd8f2ff, sz * 0.45); h.g.add(d); return [{ o: b, spin: 0, off: new THREE.Vector3() }, { o: d, spin: 0, off: new THREE.Vector3() }]; } },
+  Ember: { color: 0xff8a1f, trail: 0xffb000, make: (h, sz) => { const f = billboard(FIRE, 0xff6a1a, sz * 0.95); f.material.uniforms.k.value = 0.3; h.g.add(f); return [{ o: f, spin: 0, off: new THREE.Vector3(), fire: true }]; } },
+  Spark: { color: 0xfff27a, trail: 0xffffff, bolt: true },
+  Stone: { color: 0xd9b27a, trail: 0xc9b08a, dust: true, make: (h, sz) => [0, 1].map(i => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(sz * (0.24 - i * 0.06), 0), new THREE.MeshStandardMaterial({ color: 0xa08a6a, roughness: 0.9, flatShading: true })); h.g.add(m); return { o: m, spin: 10, off: new THREE.Vector3(i * sz * 0.16, i * sz * 0.08, 0) }; }) },
+  Moon: { color: 0xc9a4ff, trail: 0xe2ccff, make: (h, sz) => { const s = sprite(starTex(), 0xe6d4ff, sz * 0.85, true); h.g.add(s); return [{ o: s, spin: 7, off: new THREE.Vector3() }]; } },
 };
-/** A quick attack: a few little pieces arc over to the foe. */
-export function quickAttack(scene, sparkles, el, from, to) {
-  const Q = QUICK[el] || QUICK.Leaf, h = holder(scene), parts = [], DUR = 0.3;
-  for (let i = 0; i < Q.n; i++) {
-    let o; if (Q.pebbles) { o = new THREE.Mesh(new THREE.IcosahedronGeometry(Q.size, 0), new THREE.MeshStandardMaterial({ color: Q.color, roughness: 0.9, flatShading: true })); }
-    else o = sprite(Q.map(), Q.color, Q.size, Q.glow);
-    h.g.add(o); parts.push({ o, off: new THREE.Vector3((Math.random() - 0.5) * 0.25, (Math.random() - 0.5) * 0.2, (Math.random() - 0.5) * 0.2), d: i * 0.035, lift: 0.15 + Math.random() * 0.2 });
+/** A quick attack: a little shot with a trail, a flash and a ring where it lands. size: the attacker's height. */
+export function quickAttack(scene, sparkles, el, from, to, size = 0.7) {
+  const Q = QUICK[el] || QUICK.Leaf, h = holder(scene), FLY = 0.24, sz = Math.max(0.5, size);
+  const parts = Q.make ? Q.make(h, sz) : [];
+  const ring = ground(RING, Q.color, sz * 3.4); ring.position.set(to.x, 0.02, to.z); ring.visible = false; h.g.add(ring);
+  const pop = sprite(starTex(), 0xffffff, sz * 0.3, true); pop.visible = false; h.g.add(pop);
+  const trail = [];
+  let bolt = null;
+  if (Q.bolt) { // a zigzag of lightning that jumps straight across
+    const N = 9, pts = []; for (let i = 0; i <= N; i++) { const k = i / N, p = new THREE.Vector3().lerpVectors(from, to, k); if (i && i < N) p.add(new THREE.Vector3((Math.random() - 0.5) * 0.18, (Math.random() - 0.5) * 0.18, 0)); pts.push(p); }
+    const w = sz * 0.1, pos = [], uvs = [], idx = []; pts.forEach((p, i) => { pos.push(p.x - w, p.y, p.z, p.x + w, p.y, p.z); uvs.push(0, i / N, 1, i / N); if (i < N) { const q = i * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); geo.setIndex(idx);
+    const u = { t: { value: 0 }, k: { value: 0 }, color: { value: new THREE.Color(0xffe27a) } };
+    bolt = new THREE.Mesh(geo, lightOnly(new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, vertexShader: BILL, fragmentShader: BOLT }))); bolt.renderOrder = 8; h.g.add(bolt);
   }
   let t = 0, hit = false;
-  return { impact: DUR + 0.04, update(dt) {
-    t += dt;
-    for (const p of parts) { const k = clamp01((t - p.d) / DUR); p.o.visible = k > 0 && k < 1; const at = arc(from, to, ease(k), p.lift).add(p.off.clone().multiplyScalar(1 - k));
-      if (Q.zig) at.x += Math.sin(k * 30) * 0.05 * (1 - k); p.o.position.copy(at); if (p.o.isSprite) p.o.material.rotation = t * Q.spin; else p.o.rotation.set(t * 8, t * 6, 0); }
-    if (!hit && t >= DUR + 0.04) { hit = true; sparkles.burst(to, 8, Q.color, 0.05, 0.5, 0.4); }
-    if (t > DUR + 0.2) { h.done(); return false; } return true;
+  return { impact: FLY, update(dt) {
+    t += dt; const k = clamp01(t / FLY), at = arc(from, to, ease(k), 0.12);
+    for (const p of parts) { p.o.visible = k < 1; p.o.position.copy(at).add(p.off.clone().multiplyScalar(1 - k * 0.7)); if (p.o.isSprite) p.o.material.rotation = t * p.spin; else if (p.o.isMesh && !p.o.material.uniforms) p.o.rotation.set(t * p.spin, t * p.spin * 0.7, 0); if (p.fire) p.o.material.uniforms.t.value = t * 3; }
+    if (bolt) { bolt.material.uniforms.k.value = t < FLY + 0.12 ? (Math.random() < 0.7 ? 1.4 : 0.5) : Math.max(0, 1 - (t - FLY - 0.12) * 6); bolt.visible = t < FLY + 0.3; }
+    // (the comet trail: glowing motes left behind it, fading fast)
+    if (k < 1 && !bolt) for (let i = 0; i < 3; i++) { const m = sprite(dotTex(), Q.trail, sz * 0.3, !Q.dust); m.position.copy(at).add(new THREE.Vector3((Math.random() - 0.5) * sz * 0.1, (Math.random() - 0.5) * sz * 0.1, 0)); if (Q.dust) m.material.opacity = 0.8; h.g.add(m); trail.push({ m, a: 0 }); }
+    for (const tr of trail) { tr.a += dt; const f = 1 - tr.a / 0.32; tr.m.visible = f > 0; tr.m.material.opacity = Math.max(0, f) * (Q.dust ? 0.8 : 1); tr.m.scale.setScalar(sz * 0.3 * (0.3 + f)); }
+    if (!hit && t >= FLY) { hit = true; ring.visible = true; pop.visible = true; sparkles.burst(to, 16, Q.color, 0.11, 1.4, 0.45); sparkles.burst(to, 8, 0xffffff, 0.08, 1.1, 0.35); }
+    if (hit) { const a = clamp01((t - FLY) / 0.35); ring.material.uniforms.k.value = ease(a); ring.visible = a < 1; pop.position.copy(to); pop.scale.setScalar(sz * (0.3 + 1.5 * ease(clamp01((t - FLY) / 0.16)))); pop.material.opacity = Math.max(0, 1 - (t - FLY) / 0.2); pop.material.rotation = t * 4; }
+    if (t > FLY + 0.4) { h.done(); return false; } return true;
   } };
 }
 
