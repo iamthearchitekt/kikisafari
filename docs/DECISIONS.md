@@ -1011,3 +1011,24 @@ agreed ("sounds great"), shown as pictures, then "push it".
   (+10 for the first catch of the day), 1 a supply stop, 10 a hatch, 5 a task (+50 for a full stamp card), 15 a battle
   won, 40 a raid won: about 80 on an ordinary day. Each shows where you earn it (the caught screen, the stop's loot, the
   hatch, a message after a task or a battle).
+
+## 57. Battle attacks: subtle quick attacks, grandiose charged ones (owner)
+
+Owner: "the Kiki battles of them throwing these little balls at each other is very underwhelming", "every Kiki needs
+its own attack power with shaders", "the regular attack can be a subtle one and the charged one needs to be grandiose
+and have big impact visually and haptically". Step 1 (approved: "these look great, we can always improve on them later,
+so push so I can test"), in attacks.js:
+- A quick attack: a few little pieces of the Kiki's element (leaves, droplets, embers, sparks, pebbles, moon glimmers)
+  arc over to the foe and land with a soft puff and a light buzz.
+- A charged attack: the battle pauses (timer, foe and taps wait), the camera pushes in, the screen darkens round the
+  edges, the attacker charges up in a ring of light with motes spiralling up and a rising rumble; then its element's
+  signature move, drawn with shaders: Flare Spin (a wheel of fire, a fireball, an explosion), Bubble Burst (a great
+  shimmering bubble swallows the foe and bursts), Petal Storm (a flower blooms under the foe and erupts into a storm of
+  petals), Thunder Hug (three bolts of lightning crash down), Rock Roll (a boulder bursts from the ground, rolls in and
+  shatters), Dream Spiral (a galaxy opens under the foe and collapses). It lands with a flash in its colour, a heavy
+  shake and a long strong buzz; the damage, the HP bar and anything after it (a faint) wait for the moment it lands.
+- All the glows only add light (lightOnly), and the explosion and bubble draw over the ground (a sheet standing in the
+  ground was sliced off flat).
+- Next (step 2): each of the 26 families its own named pair of moves and its own look.
+Also: the buzz when an attack lands and the sound when you lose a battle had been lost (swallowed by a comment when the
+attack sound changed); they're back.
