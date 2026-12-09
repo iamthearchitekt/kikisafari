@@ -10,6 +10,7 @@ import { liveStage, levelUps, guide, confirm } from './ui.js';
 import { spiralRite } from './rite.js';
 import { meadow } from './meadow.js';
 import { addAura } from './aura.js';
+import { quickAttack, chargedAttack } from './attacks.js';
 import { snapshot } from './online.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -61,7 +62,7 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
   return new Promise(res => {
     const b = new R.Battle(mine, theirs, { time, aiQuick, aiCharged, raid });
     const el = document.createElement('div'); el.className = 'battle' + (raid ? ' raid' : '');
-    el.innerHTML = `<div class="bstage"></div>
+    el.innerHTML = `<div class="bstage"></div><div class="bdim"></div><div class="bflashes"></div>
       <div class="btop safe-top"><div class="bcard sticker b-them"></div><div class="btimer sticker"></div></div>
       <div class="btitle">${esc(title)}</div>
       <div class="bfloat"></div><div class="btele" hidden>!</div>
@@ -71,10 +72,13 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
     $('overlay').appendChild(el); app.inBattle = true;
     const q = s => el.querySelector(s);
     let A, B, sparkles, motA, motB, cam, flashA = 0, flashB = 0, slide = 0, slideTo = 0;
-    const PA = new THREE.Vector3(-0.42, 0, 1.15), PB = new THREE.Vector3(0.38, 0, -1.5), shots = []; // (standing on the ground: no daises, owner)
+    // the attacks playing (attacks.js); while a charged one plays the battle waits (cine), and what it did is shown when
+    // it lands (cineHold: the HP bars wait, and any events after it, like a faint, wait in queued)
+    const fxs = [], queued = []; let cine = 0, cineHold = false, camK = 0, camBase = null;
+    const PA = new THREE.Vector3(-0.42, 0, 1.15), PB = new THREE.Vector3(0.38, 0, -1.5); // (standing on the ground: no daises, owner)
     const st = liveStage(q('.bstage'), (scene, c, r) => {
       // Portrait phones see a narrow slice, so the camera pulls back and widens until both sides fit.
-      cam = c; const tall = innerHeight > innerWidth; c.position.set(-0.55, tall ? 1.7 : 1.35, tall ? 5.4 : 4.4); c.lookAt(0.05, 0.55, -0.35); c.fov = tall ? 52 : 38; c.updateProjectionMatrix();
+      cam = c; const tall = innerHeight > innerWidth; c.position.set(-0.55, tall ? 1.7 : 1.35, tall ? 5.4 : 4.4); c.lookAt(0.05, 0.55, -0.35); c.fov = tall ? 52 : 38; c.updateProjectionMatrix(); camBase = { pos: c.position.clone(), look: new THREE.Vector3(0.05, 0.55, -0.35) };
       // the arena: a meadow (a moonlit portal clearing for raids). No stone daises under the Kikis (owner: "yes to removing
       // the battle bases"): they stand on the grass, in a clear patch
       // (with the AR-off meadow's underbrush and glowing mushrooms round the arena, owner: kept clear of the Kikis and of
@@ -85,12 +89,16 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
       kikiLights(scene, r, 2.6, new THREE.Vector3(0, 0.5, -0.2)); md.group.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.geometry.type === 'CircleGeometry') o.receiveShadow = true; });
       sparkles = new Sparkles(scene);
       return { update(dt, t) {
+        for (let i = fxs.length - 1; i >= 0; i--) { const e = fxs[i]; e.t += dt; if (!e.hit && e.t >= e.fx.impact) { e.hit = true; e.onImpact(); } if (!e.fx.update(dt)) { fxs.splice(i, 1); if (e.onEnd) e.onEnd(); } }
+        // (a charged attack: the camera pushes in on the two of them, and back out after)
+        camK += ((cine ? 1 : 0) - camK) * Math.min(1, dt * 4);
+        if (camBase && camK > 0.001) { const mid = new THREE.Vector3().addVectors(PA, PB).multiplyScalar(0.5).setY(0.5); c.position.copy(camBase.pos).lerp(mid, 0.28 * camK); c.lookAt(camBase.look.clone().lerp(mid, 0.35 * camK)); }
         for (const k of [A, B]) if (k && k.userData.aura) k.userData.aura.update(dt, t); // (their elements' auras)
         md.update(dt, t);
         for (const k of [A, B]) if (k && k.userData.defeat) defeatStep(k, dt);
         if (A && !A.userData.defeat) { A.position.set(PA.x + slide, PA.y, PA.z); slide += (slideTo - slide) * Math.min(1, dt * 14); if (Math.abs(slideTo) > 0 && Math.abs(slide - slideTo) < 0.02) slideTo = 0; A.scale.setScalar(A.userData.s * (1 + flashA * 0.12)); flashA = Math.max(0, flashA - dt * 4); motA.update(dt); }
         if (B && !B.userData.defeat) { B.scale.setScalar(B.userData.s * (1 + flashB * 0.12)); flashB = Math.max(0, flashB - dt * 4); motB.update(dt); }
-        for (let i = shots.length - 1; i >= 0; i--) { const s = shots[i]; s.t += dt / s.dur; if (s.t >= 1) { scene.remove(s.m); shots.splice(i, 1); sparkles.burst(s.to, s.big ? 30 : 10, s.col, s.big ? 0.12 : 0.06, s.big ? 1.4 : 0.7, 0.6); continue; } s.m.position.lerpVectors(s.from, s.to, s.t).y += Math.sin(s.t * Math.PI) * (s.big ? 0.5 : 0.2); }
+        // (the attacks themselves play above, from fxs)
         sparkles.update(dt);
       }, scene };
     });
@@ -148,11 +156,10 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
       if (side) { B = k; motB = m; } else { A = k; motA = m; }
     };
     put(0, b.me); put(1, b.them);
-    const shoot = (side, big, el2) => {
-      const col = new THREE.Color(R.ELEMENT_COLOR[el2]).getHex(), from = (side ? PB : PA).clone().add(new THREE.Vector3(side ? 0 : slide, side && raid ? 0.9 : 0.5, 0)), to = (side ? PA : PB).clone().add(new THREE.Vector3(side ? slide : 0, side ? 0.4 : (raid ? 0.8 : 0.5), 0));
-      const m = new THREE.Mesh(new THREE.SphereGeometry(big ? 0.16 : 0.07, 12, 10), new THREE.MeshBasicMaterial({ color: col })); m.position.copy(from); scene.add(m);
-      shots.push({ m, from, to, t: 0, dur: big ? 0.45 : 0.22, big, col });
-      (side ? motB : motA).play((side ? motB : motA).tinyHops());
+    // what the attacks need from the battle: the dimming, a flash over the screen, a shake, a buzz and sounds
+    const fxApi = {
+      flash(css) { const f = document.createElement('div'); f.className = 'bflash'; f.style.background = css; q('.bflashes').appendChild(f); setTimeout(() => f.remove(), 600); },
+      shake(px, ms) { if (!reducedMotion()) shake(q('.bstage'), px, ms); }, vibe, sfx,
     };
     const float = (side, text, color) => {
       const p = (side ? PB : PA).clone(); p.y += side && raid ? 1.9 : 1.2; p.project(cam);
@@ -162,6 +169,7 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
     };
     const card = (f, side) => `<div class="bname">${esc(f.name)} ${elChip(f.el)} <span class="d">Lv ${f.lvl}</span></div><div class="hpbar big"><i style="width:${f.hp / f.maxHp * 100}%;background:${f.hp / f.maxHp > 0.5 ? '#5fd34b' : f.hp / f.maxHp > 0.2 ? '#ffcf2e' : '#ff4d4d'}"></i></div><div class="bteam">${b.sides[side].map(x => `<i class="${x.hp > 0 ? '' : 'out'}${x === f ? ' cur' : ''}"></i>`).join('')}<span class="d">${Math.ceil(f.hp)} / ${f.maxHp} HP</span></div>`;
     const hud = () => {
+      if (cineHold) return; // (a charged attack is playing: the bars change when it lands)
       if (b.me) q('.b-me').innerHTML = card(b.me, 0); if (b.them) q('.b-them').innerHTML = card(b.them, 1); // (not .me: that's the map's round explorer button)
       const left = Math.max(0, Math.ceil(b.time - b.t)); q('.btimer').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
       const e = b.me ? b.me.energy : 0; q('.cfill').style.setProperty('--e', Math.min(1, e / R.CHARGED.cost));
@@ -169,16 +177,25 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
     };
     const handle = evs => {
       for (const e of evs) {
+        if (cineHold) { queued.push(e); continue; } // (after a charged attack, until it lands)
         if (e.type === 'hit') {
-          const target = e.side ? 0 : 1, att = e.side ? b.them : b.me;
-          shoot(e.side, e.charged, (e.side ? b.sides[1][b.cur[1]] : b.sides[0][b.cur[0]]).el);
-          setTimeout(() => {
-            if (target) flashB = 1; else { flashA = 1; if (!reducedMotion() && e.charged) shake(q('.bstage'), 10, 300); }
+          const target = e.side ? 0 : 1, att = e.side ? b.them : b.me, el2 = (e.side ? b.sides[1][b.cur[1]] : b.sides[0][b.cur[0]]).el;
+          const ak = e.side ? B : A, tk = e.side ? A : B, ah = ak ? ak.userData.h : 0.7, th = tk ? tk.userData.h : 0.7;
+          const from = (ak ? ak.position : e.side ? PB : PA).clone().setY(ah * 0.5), to = (tk ? tk.position : e.side ? PA : PB).clone().setY(th * 0.5);
+          const impact = () => {
+            if (target) flashB = 1; else flashA = 1;
             float(target, '-' + e.dmg, target ? '#fff27a' : '#ff9dba');
             if (e.dodged) float(0, 'Dodged!', '#36b6ff');
             if (e.eff > 1) float(target, 'Super effective!', '#5fd34b'); else if (e.eff < 1) float(target, 'Not very effective', '#c4c8e0');
-            if (e.charged) sfx('burst', 0.5); else sfx('wobble', 0.35, 1.25); // (an attack: the Spiral Rite's knock, owner's pick: "more like a crunch") (e.charged ? hx.heavy : hx.light)();
-          }, e.charged ? 430 : 210);
+            // (a quick attack: the Spiral Rite's knock, owner's pick: "more like a crunch"; a charged one: its burst)
+            if (e.charged) sfx('burst', 0.5); else sfx('wobble', 0.35, 1.25); (e.charged ? hx.heavy : hx.light)();
+            if (e.charged) { cineHold = false; hud(); if (queued.length) handle(queued.splice(0)); }
+          };
+          (e.side ? motB : motA).play((e.side ? motB : motA).tinyHops());
+          if (e.charged) {
+            cine++; cineHold = true; q('.bdim').classList.add('on');
+            fxs.push({ t: 0, fx: chargedAttack(scene, sparkles, fxApi, el2, from, to, ah), onImpact: impact, onEnd: () => { cine = Math.max(0, cine - 1); if (!cine) q('.bdim').classList.remove('on'); } });
+          } else fxs.push({ t: 0, fx: quickAttack(scene, sparkles, el2, from, to), onImpact: impact });
           if (e.charged && e.side === 0) pop(R.MOVES[att.el][1] + '!', R.ELEMENT_COLOR[att.el]);
         } else if (e.type === 'telegraph') { q('.btele').hidden = false; q('.btele').textContent = '!'; sfx('portal', 0.35); hx.warning(); setTimeout(() => { q('.btele').hidden = true; }, e.left * 1000); }
         else if (e.type === 'dodge') { slideTo = slide > 0 ? -0.55 : 0.55; sfx('throw', 0.3); }
@@ -192,13 +209,13 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
     let down = null;
     el.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; down = [e.clientX, e.clientY]; });
     el.addEventListener('pointerup', e => {
-      if (!down || b.done) { down = null; return; } const dx = e.clientX - down[0], dy = e.clientY - down[1]; down = null;
+      if (!down || b.done || cine) { down = null; return; } const dx = e.clientX - down[0], dy = e.clientY - down[1]; down = null;
       if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { slideTo = dx > 0 ? 0.55 : -0.55; handle(b.dodge()); hx.tick(); } else handle(b.quick());
     });
-    q('.charge').onclick = () => handle(b.charged());
+    q('.charge').onclick = () => { if (!cine) handle(b.charged()); };
     q('.brun').onclick = async () => { if (b.done) return; if (await confirm('Run away from this battle?', 'Run', 'Keep fighting')) { b.done = 'run'; end('run'); } };
     let last = performance.now(), alive = true;
-    const loop = t => { if (!alive) return; const dt = Math.min(0.05, (t - last) / 1000); last = t; handle(b.update(dt)); requestAnimationFrame(loop); };
+    const loop = t => { if (!alive) return; const dt = Math.min(0.05, (t - last) / 1000); last = t; if (!cine) handle(b.update(dt)); requestAnimationFrame(loop); }; // (the battle waits while a charged attack plays)
     // Co-op raids: every 2 s, share your damage and take the boss's HP from everyone's.
     if (sync) { let busy = false; const tick = setInterval(async () => {
       if (!alive || b.done) { clearInterval(tick); return; } if (busy) return; busy = true;
@@ -210,7 +227,8 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
       setTimeout(() => {
         const box = document.createElement('div'); box.className = 'bend';
         box.innerHTML = `<h2 style="color:${result === 'win' ? '#ffcf2e' : '#ff9dba'}">${{ win: 'Victory!', lose: 'Your team fainted', timeout: "Time's up!", run: 'You ran away' }[result]}</h2><button class="pill play" style="font-size:28px;padding:8px 40px 12px">Continue</button>`;
-        el.appendChild(box); if (result === 'win') { sfx('win', 0.5); voice('yay', 0.7); hx.success(); } // (a tiny victory fanfare: services.js 'win') else { sfx('breakout', 0.4); hx.warning(); }
+        // (a win plays a tiny victory fanfare: services.js 'win')
+        el.appendChild(box); if (result === 'win') { sfx('win', 0.5); voice('yay', 0.7); hx.success(); } else { sfx('breakout', 0.4); hx.warning(); }
         box.querySelector('button').onclick = () => { sfx('button', 0.35); st.stop(); el.remove(); app.inBattle = false; playMusic('map'); res({ result, battle: b }); };
       }, result === 'run' ? 0 : 900);
     }

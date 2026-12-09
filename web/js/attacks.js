@@ -1,0 +1,244 @@
+// Battle attacks with their own looks (owner: "the Kiki battles of them throwing these little balls at each other is very
+// underwhelming", "every Kiki needs its own attack power with shaders", "the regular attack can be a subtle one and the
+// charged one needs to be grandiose and have big impact visually and haptically").
+//
+// A quick attack is subtle: a few little pieces of the Kiki's element (leaves, droplets, embers, sparks, pebbles,
+// glimmers) arc over to the foe and land with a soft puff. A charged attack is the big moment: the battle pauses, the
+// camera pushes in, the screen dims, the attacker charges up in a ring of light with a rising rumble, then its signature
+// move, drawn with shaders, crashes into the foe with a flash in its element's colour, a heavy shake and a long buzz.
+//
+// Each attack is an effect: { impact (seconds in, when it lands), update(dt) → false once it has finished }. The battle
+// (battle.js) runs them, shows the damage at the impact, and pauses itself while a charged one plays.
+// All the glowing shaders only add light (art.js lightOnly), so the see-through sky behind a battle never turns black.
+import * as THREE from '../vendor/three.module.min.js';
+import { lightOnly } from './art.js';
+
+// ---------- little textures, drawn once ----------
+const TEX = {};
+function tex(key, draw, S = 64) {
+  if (TEX[key]) return TEX[key];
+  const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); draw(g, S);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (TEX[key] = t);
+}
+const dotTex = () => tex('dot', (g, S) => { const r = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, S, S); });
+const starTex = () => tex('star', (g, S) => { g.translate(S / 2, S / 2); const r = g.createRadialGradient(0, 0, 0, 0, 0, S / 2); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r;
+  g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? S * 0.1 : S * 0.5; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.fill(); });
+const leafTex = () => tex('leaf', (g, S) => { g.translate(S / 2, S / 2); g.rotate(-0.6); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -S * 0.42); g.quadraticCurveTo(S * 0.3, 0, 0, S * 0.42); g.quadraticCurveTo(-S * 0.3, 0, 0, -S * 0.42); g.fill();
+  g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -S * 0.36); g.lineTo(0, S * 0.36); g.stroke(); });
+const petalTex = () => tex('petal', (g, S) => { const r = g.createLinearGradient(0, 0, 0, S); r.addColorStop(0, '#ffffff'); r.addColorStop(1, '#ffd0ea'); g.fillStyle = r; g.translate(S / 2, S / 2);
+  g.beginPath(); g.moveTo(0, S * 0.45); g.bezierCurveTo(S * 0.42, S * 0.1, S * 0.3, -S * 0.42, 0, -S * 0.3); g.bezierCurveTo(-S * 0.3, -S * 0.42, -S * 0.42, S * 0.1, 0, S * 0.45); g.fill(); });
+const dropTex = () => tex('drop', (g, S) => { g.translate(S / 2, S / 2); const r = g.createRadialGradient(-S * 0.08, 0, 0, 0, S * 0.08, S * 0.34); r.addColorStop(0, 'rgba(255,255,255,.95)'); r.addColorStop(1, 'rgba(255,255,255,.35)'); g.fillStyle = r;
+  g.beginPath(); g.moveTo(0, -S * 0.42); g.quadraticCurveTo(S * 0.3, S * 0.05, 0, S * 0.36); g.quadraticCurveTo(-S * 0.3, S * 0.05, 0, -S * 0.42); g.fill(); });
+
+const sprite = (map, color, size, glow = false) => {
+  const m = new THREE.SpriteMaterial({ map, color, transparent: true, depthWrite: false, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending });
+  const s = new THREE.Sprite(m); s.scale.setScalar(size); s.renderOrder = 6; return s;
+};
+const ease = k => 1 - Math.pow(1 - k, 3), arc = (a, b, k, h) => new THREE.Vector3().lerpVectors(a, b, k).add(new THREE.Vector3(0, Math.sin(k * Math.PI) * h, 0));
+const clamp01 = x => Math.max(0, Math.min(1, x));
+
+/** A group of objects that all go when the effect ends. */
+function holder(scene) {
+  const g = new THREE.Group(); scene.add(g);
+  return { g, done() { scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); } };
+}
+
+// ---------- shaders ----------
+const BILL = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+const NOISE = `float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float nn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
+  float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += nn(p) * a; p *= 2.03; a *= .5; } return s; }`;
+const OUT = 'vec3 o = clamp(col, 0., 1.); gl_FragColor = vec4(o, max(o.r, max(o.g, o.b)));'; // (light only)
+/** A camera-facing sheet with a shader (its uniforms: t, k, and color). Drawn over the ground and the Kikis: a sheet
+ *  standing in the ground was sliced off flat where it met it. */
+function billboard(frag, color, size) {
+  const u = { t: { value: 0 }, k: { value: 0 }, color: { value: new THREE.Color(color) } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), lightOnly(new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, vertexShader: BILL, fragmentShader: frag })));
+  m.scale.setScalar(size); m.renderOrder = 7; m.userData.u = u;
+  m.onBeforeRender = (r, s, cam) => m.quaternion.copy(cam.quaternion);
+  return m;
+}
+// a ball of fire: a hot core, licking flames that roll outwards (k: 0 calm … 1 bursting)
+const FIRE = `uniform float t, k; uniform vec3 color; varying vec2 vUv; ${NOISE}
+  void main(){ vec2 c = vUv * 2. - 1.; float r = length(c), a = atan(c.y, c.x);
+    float n = fbm(vec2(a * 2.2 + t * 1.5, r * 3. - t * 4.)) * .55 + fbm(c * 3.4 + vec2(0., -t * 3.)) * .45;
+    float body = smoothstep(.95, .25, r + (n - .5) * (.55 + .4 * k));
+    vec3 col = (mix(color, vec3(1., .95, .7), smoothstep(.45, 0., r)) * body * (1.3 + .5 * n) + vec3(1.) * smoothstep(.3, 0., r) * .8) * (1. - smoothstep(1.05, 1.4, k)); // (an explosion fades as k passes 1)
+    ${OUT} }`;
+// a ring racing out over the ground (k: how far it has gone)
+const RING = `uniform float t, k; uniform vec3 color; varying vec2 vUv;
+  void main(){ float r = length(vUv * 2. - 1.); float w = exp(-pow((r - k * .92) * 14., 2.)) * (1. - k) * 1.6 + exp(-pow((r - k * .7) * 22., 2.)) * (1. - k) * .7;
+    vec3 col = mix(color, vec3(1.), .25) * w; ${OUT} }`;
+// a glowing circle of light on the ground (the charge-up under a Kiki): rings, runes and a soft heart
+const GLOW = `uniform float t, k; uniform vec3 color; varying vec2 vUv;
+  void main(){ vec2 c = vUv * 2. - 1.; float r = length(c), a = atan(c.y, c.x); if (r > 1.) discard;
+    float ring = exp(-pow((r - .82) * 30., 2.)) + .6 * exp(-pow((r - .62) * 40., 2.));
+    float runes = smoothstep(.3, .5, abs(fract(a * 12. / 6.2831853 + t * .2) - .5)) * exp(-pow((r - .72) * 26., 2.));
+    float arms = pow(.5 + .5 * sin(a * 4. + log(r + .05) * 3. - t * 5.), 6.) * smoothstep(.85, .1, r);
+    vec3 col = color * (ring * 1.2 + runes * 1.2 + arms * .6 + exp(-r * 4.) * .5) * k; ${OUT} }`;
+// a galaxy spiral on the ground (Dream Spiral)
+const GALAXY = `uniform float t, k; uniform vec3 color; varying vec2 vUv; ${NOISE}
+  void main(){ vec2 c = vUv * 2. - 1.; float r = length(c), a = atan(c.y, c.x); if (r > 1.) discard;
+    float sw = a - log(r + .04) * 2.6 + t * 3.5, arms = pow(.5 + .5 * sin(sw * 2.), 3.), dust = fbm(vec2(sw * 1.6, r * 6.)) ;
+    float stars = step(.985, hh(floor(c * 60.))) * (.6 + .4 * sin(t * 9. + hh(floor(c * 60.)) * 30.));
+    vec3 col = (mix(color, vec3(1., .75, .95), .3) * arms * (.6 + dust) * smoothstep(1., .2, r) + vec3(1.) * exp(-r * 9.) * 1.2 + vec3(.9, .85, 1.) * stars) * k; ${OUT} }`;
+// a bubble: clear in the middle, a rainbow sheen round its rim
+const BUBBLE = `uniform float t, k; uniform vec3 color; varying vec2 vUv;
+  void main(){ vec2 c = vUv * 2. - 1.; float r = length(c); if (r > 1.) discard;
+    float rim = pow(r, 6.), sheen = .5 + .5 * sin(r * 14. - t * 3. + c.x * 4.);
+    vec3 rain = .5 + .5 * cos(6.2831853 * (vec3(0., .33, .67) + r * 1.4 + t * .3));
+    vec3 col = (mix(color, rain, .28) * rim * (.9 + .4 * sheen) + vec3(1.) * smoothstep(.12, 0., length(c - vec2(-.38, .42))) * .9) * k; ${OUT} }`;
+// a bolt of lightning: a white-hot core in a yellow glow (drawn on a ribbon: x across it, 0 … 1)
+const BOLT = `uniform float t, k; uniform vec3 color; varying vec2 vUv;
+  void main(){ float d = abs(vUv.x - .5) * 2.; vec3 col = (vec3(1.) * smoothstep(.22, 0., d) * 1.4 + color * smoothstep(1., .1, d) * .9) * k; ${OUT} }`;
+
+function ground(frag, color, size) {
+  const u = { t: { value: 0 }, k: { value: 0 }, color: { value: new THREE.Color(color) } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), lightOnly(new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, vertexShader: BILL, fragmentShader: frag })));
+  m.rotation.x = -Math.PI / 2; m.renderOrder = 5; m.userData.u = u; return m;
+}
+
+// ---------- the quick attacks: subtle ----------
+const QUICK = {
+  Leaf: { map: leafTex, color: 0x5fd34b, n: 4, size: 0.12, spin: 6 },
+  Water: { map: dropTex, color: 0x7fd0ff, n: 5, size: 0.09, spin: 0 },
+  Ember: { map: dotTex, color: 0xff8a1f, n: 5, size: 0.14, spin: 0, glow: true },
+  Spark: { map: starTex, color: 0xfff27a, n: 4, size: 0.14, spin: 9, glow: true, zig: true },
+  Stone: { pebbles: true, color: 0xc9a06a, n: 4, size: 0.05 },
+  Moon: { map: starTex, color: 0xc9a4ff, n: 4, size: 0.12, spin: 4, glow: true },
+};
+/** A quick attack: a few little pieces arc over to the foe. */
+export function quickAttack(scene, sparkles, el, from, to) {
+  const Q = QUICK[el] || QUICK.Leaf, h = holder(scene), parts = [], DUR = 0.3;
+  for (let i = 0; i < Q.n; i++) {
+    let o; if (Q.pebbles) { o = new THREE.Mesh(new THREE.IcosahedronGeometry(Q.size, 0), new THREE.MeshStandardMaterial({ color: Q.color, roughness: 0.9, flatShading: true })); }
+    else o = sprite(Q.map(), Q.color, Q.size, Q.glow);
+    h.g.add(o); parts.push({ o, off: new THREE.Vector3((Math.random() - 0.5) * 0.25, (Math.random() - 0.5) * 0.2, (Math.random() - 0.5) * 0.2), d: i * 0.035, lift: 0.15 + Math.random() * 0.2 });
+  }
+  let t = 0, hit = false;
+  return { impact: DUR + 0.04, update(dt) {
+    t += dt;
+    for (const p of parts) { const k = clamp01((t - p.d) / DUR); p.o.visible = k > 0 && k < 1; const at = arc(from, to, ease(k), p.lift).add(p.off.clone().multiplyScalar(1 - k));
+      if (Q.zig) at.x += Math.sin(k * 30) * 0.05 * (1 - k); p.o.position.copy(at); if (p.o.isSprite) p.o.material.rotation = t * Q.spin; else p.o.rotation.set(t * 8, t * 6, 0); }
+    if (!hit && t >= DUR + 0.04) { hit = true; sparkles.burst(to, 8, Q.color, 0.05, 0.5, 0.4); }
+    if (t > DUR + 0.2) { h.done(); return false; } return true;
+  } };
+}
+
+// ---------- the charged attacks: grandiose ----------
+// fx: { dim(on), flash(css colour), shake(px, ms), vibe(pattern), sfx(name, vol, pitch) } from the battle
+const CHARGE = 0.75; // the charge-up, the same for every move
+/** The charge-up under the attacker: a ring of light on the ground and motes of its element spiralling up. */
+function chargeUp(h, sparkles, el, from, color, size) {
+  const g = ground(GLOW, color, size * 2.6); g.position.set(from.x, 0.01, from.z); h.g.add(g);
+  const motes = []; for (let i = 0; i < 14; i++) { const s = sprite(dotTex(), color, 0.07, true); h.g.add(s); motes.push({ s, a: i / 14 * Math.PI * 2, r: size * (0.9 + Math.random() * 0.4) }); }
+  return t => {
+    const k = clamp01(t / CHARGE); g.material.uniforms.t.value = t; g.material.uniforms.k.value = t < CHARGE ? 0.4 + 1.4 * k : Math.max(0, 1.8 - (t - CHARGE) * 3);
+    for (const m of motes) { const kk = clamp01(t / CHARGE); m.s.visible = t < CHARGE + 0.1; m.a += 0.12 + 0.25 * kk; const r = m.r * (1 - 0.6 * kk); m.s.position.set(from.x + Math.cos(m.a) * r, 0.05 + kk * size * 1.2 + Math.sin(m.a * 2) * 0.05, from.z + Math.sin(m.a) * r); }
+  };
+}
+
+const MOVES = {
+  // Flare Spin: a wheel of fire spins round the Kiki, gathers into a great fireball, and it explodes on the foe
+  Ember(h, sp, fx, from, to, size) {
+    const col = 0xff6a1a, ball = billboard(FIRE, col, size * 0.9); h.g.add(ball); ball.visible = false;
+    const flames = []; for (let i = 0; i < 10; i++) { const f = billboard(FIRE, col, size * 0.35); h.g.add(f); flames.push(f); }
+    const boom = billboard(FIRE, 0xff3a0a, 1); h.g.add(boom); boom.visible = false;
+    const ring = ground(RING, col, size * 6); ring.position.set(to.x, 0.02, to.z); h.g.add(ring); ring.visible = false;
+    const IMP = 1.25;
+    return { impact: IMP, end: 2.1, step(t) {
+      flames.forEach((f, i) => { const a = i / flames.length * Math.PI * 2 + t * 9, r = size * (0.75 - 0.5 * clamp01((t - 0.45) / 0.3)); f.visible = t < 0.8; f.position.set(from.x + Math.cos(a) * r, from.y * 0.6 + Math.sin(t * 7 + i) * 0.05, from.z + Math.sin(a) * r); f.material.uniforms.t.value = t + i; f.material.uniforms.k.value = 0.6; });
+      if (t >= 0.72 && t < IMP) { const k = clamp01((t - 0.72) / (IMP - 0.72)); ball.visible = true; ball.position.copy(arc(from, to, ease(k), 0.5)); ball.scale.setScalar(size * (0.6 + 0.6 * k)); ball.material.uniforms.t.value = t; ball.material.uniforms.k.value = 0.4;
+        if (Math.random() < 0.8) sp.burst(ball.position.clone(), 2, 0xffb000, 0.06, 0.25, 0.35); }
+      if (t >= IMP) { ball.visible = false; const k = clamp01((t - IMP) / 0.75); boom.visible = k < 1; boom.position.copy(to); boom.scale.setScalar(size * (1 + 3.4 * ease(k))); boom.material.uniforms.t.value = t * 1.5; boom.material.uniforms.k.value = 0.4 + k; boom.material.uniforms.color.value.setHex(k < 0.3 ? 0xff6a1a : 0xff3a0a);
+        ring.visible = k < 1; ring.material.uniforms.k.value = ease(k); }
+    }, hit() { sp.burst(to, 40, 0xff8a1f, 0.14, 2.6, 1.0); sp.burst(to, 26, 0xffe27a, 0.1, 3.2, 0.8); sp.burst(to, 14, 0xffffff, 0.08, 2, 0.6); fx.flash('rgba(255,120,30,.75)'); } };
+  },
+  // Bubble Burst: a great shimmering bubble swells round the foe, wobbles, and bursts in a splash
+  Water(h, sp, fx, from, to, size) {
+    const bub = billboard(BUBBLE, 0x7fd0ff, 1); h.g.add(bub); bub.visible = false;
+    const ring = ground(RING, 0x36b6ff, size * 6); ring.position.set(to.x, 0.02, to.z); h.g.add(ring); ring.visible = false;
+    const drops = []; const IMP = 1.4;
+    return { impact: IMP, end: 2.2, step(t, dt) {
+      if (t > 0.55 && t < 0.9 && Math.random() < 0.7) sp.burst(from.clone().add(new THREE.Vector3(0, 0.2, 0)), 1, 0x9fdcff, 0.06, 1.2, 0.5);
+      if (t >= 0.75 && t < IMP) { const k = clamp01((t - 0.75) / 0.4); bub.visible = true; bub.position.copy(to); bub.scale.setScalar(size * (0.3 + 2.2 * ease(k)) * (1 + 0.06 * Math.sin(t * 22) * (t > 1.15 ? 1 : 0))); bub.material.uniforms.t.value = t; bub.material.uniforms.k.value = 1; }
+      if (t >= IMP) { const k = clamp01((t - IMP) / 0.25); bub.visible = k < 1; bub.scale.setScalar(size * 2.5 * (1 + 0.4 * k)); bub.material.uniforms.k.value = 1 - k; ring.visible = t < IMP + 0.7; ring.material.uniforms.k.value = ease(clamp01((t - IMP) / 0.7)); }
+      for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; d.v.y -= 6 * dt; d.s.position.addScaledVector(d.v, dt); d.s.material.opacity = Math.max(0, 1 - (t - d.t0) / 0.8); if (d.s.position.y < 0) { d.s.visible = false; } }
+      this.spray = () => { for (let i = 0; i < 46; i++) { const s = sprite(dropTex(), 0x9fdcff, 0.08 + Math.random() * 0.06); h.g.add(s); s.position.copy(to); const v = new THREE.Vector3().randomDirection(); v.y = Math.abs(v.y) + 0.4; drops.push({ s, v: v.multiplyScalar(1.6 + Math.random() * 1.8), t0: t }); } };
+    }, hit() { this.spray && this.spray(); sp.burst(to, 30, 0x9fdcff, 0.1, 2.4, 0.8); sp.burst(to, 16, 0xffffff, 0.08, 2, 0.6); fx.flash('rgba(80,190,255,.7)'); } };
+  },
+  // Petal Storm: a giant flower blooms under the foe, then bursts into a whirling storm of petals and leaves
+  Leaf(h, sp, fx, from, to, size) {
+    const flower = new THREE.Group(); flower.position.set(to.x, 0.02, to.z); h.g.add(flower); flower.visible = false; const petals = [];
+    for (let i = 0; i < 10; i++) { const pv = new THREE.Group(); pv.rotation.y = i / 10 * Math.PI * 2; const m = new THREE.Mesh(new THREE.PlaneGeometry(size * 1.1, size * 1.8), new THREE.MeshBasicMaterial({ map: petalTex(), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: i % 2 ? 0xffc4e4 : 0xffffff })); m.position.z = size * 0.9; m.rotation.x = -Math.PI / 2; pv.add(m); flower.add(pv); petals.push(pv); }
+    const heart = ground(GLOW, 0xffe27a, size * 2); heart.position.set(to.x, 0.03, to.z); h.g.add(heart);
+    const storm = []; for (let i = 0; i < 60; i++) { const s = sprite(i % 3 ? petalTex() : leafTex(), i % 3 ? (i % 2 ? 0xffc4e4 : 0xffffff) : 0x5fd34b, 0.09 + Math.random() * 0.07); s.visible = false; h.g.add(s); storm.push({ s, a: Math.random() * 6.28, r: size * (0.5 + Math.random()), y: Math.random() * 0.3, v: 1.5 + Math.random() * 2 }); }
+    const IMP = 1.25;
+    return { impact: IMP, end: 2.2, step(t, dt) {
+      if (t >= 0.7) { flower.visible = t < IMP + 0.15; const k = clamp01((t - 0.7) / 0.45); petals.forEach(p => { p.children[0].rotation.x = -Math.PI / 2 + (1 - ease(k)) * 1.3; }); flower.rotation.y = t * 0.8; flower.scale.setScalar(0.4 + 0.8 * ease(k)); }
+      heart.material.uniforms.t.value = t; heart.material.uniforms.k.value = t < 0.7 ? 0 : t < IMP ? (t - 0.7) * 3 : Math.max(0, 1.6 - (t - IMP) * 2);
+      if (t >= IMP) for (const p of storm) { p.s.visible = t < IMP + 0.9; p.a += p.v * dt * 3; p.y += dt * (1.4 + p.v * 0.3); p.r += dt * 0.25; p.s.position.set(to.x + Math.cos(p.a) * p.r, p.y, to.z + Math.sin(p.a) * p.r); p.s.material.rotation += dt * 5; p.s.material.opacity = Math.max(0, 1 - (t - IMP) / 0.9); }
+    }, hit() { sp.burst(to, 26, 0x9fe85a, 0.1, 2.2, 0.9); sp.burst(to, 20, 0xffc4e4, 0.1, 2.6, 0.8); fx.flash('rgba(140,230,120,.65)'); } };
+  },
+  // Thunder Hug: the sky darkens, and bolt after bolt of lightning crashes down on the foe
+  Spark(h, sp, fx, from, to, size) {
+    const bolts = [], ring = ground(RING, 0xffe27a, size * 6); ring.position.set(to.x, 0.02, to.z); h.g.add(ring); ring.visible = false;
+    const strike = (when, dx) => { const pts = [], top = new THREE.Vector3(to.x + dx, to.y + 4.5, to.z - 0.6), N = 14;
+      for (let i = 0; i <= N; i++) { const k = i / N, p = new THREE.Vector3().lerpVectors(top, to, k); if (i && i < N) p.add(new THREE.Vector3((Math.random() - 0.5) * 0.45, 0, (Math.random() - 0.5) * 0.2)); pts.push(p); }
+      const w = size * 0.22, pos = [], uvs = [], idx = [];
+      pts.forEach((p, i) => { pos.push(p.x - w, p.y, p.z, p.x + w, p.y, p.z); uvs.push(0, i / N, 1, i / N); if (i < N) { const q = i * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } });
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); geo.setIndex(idx);
+      const u = { t: { value: 0 }, k: { value: 0 }, color: { value: new THREE.Color(0xffe27a) } };
+      const m = new THREE.Mesh(geo, lightOnly(new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: BILL, fragmentShader: BOLT }))); m.renderOrder = 8; m.visible = false; h.g.add(m); bolts.push({ m, when }); };
+    strike(1.0, 0); strike(1.13, -0.25); strike(1.27, 0.22); const IMP = 1.0; let flashed = 0;
+    return { impact: IMP, end: 2.0, step(t) {
+      if (t > 0.3 && t < 0.9 && Math.random() < 0.5) sp.burst(from.clone().add(new THREE.Vector3((Math.random() - 0.5) * size, Math.random() * size, 0)), 1, 0xfff27a, 0.05, 0.8, 0.2);
+      bolts.forEach((b, i) => { const a = t - b.when; b.m.visible = a >= 0 && a < 0.28; b.m.material.uniforms.k.value = a < 0.05 ? 1.6 : Math.max(0, 1.2 - a * 4) * (0.6 + 0.4 * Math.random());
+        if (a >= 0 && flashed <= i) { flashed = i + 1; if (i) { fx.flash('rgba(255,250,200,.6)'); fx.sfx('hit', 0.4, 0.7); sp.burst(to, 14, 0xfff27a, 0.08, 2.2, 0.5); } } });
+      if (t >= IMP) { ring.visible = t < IMP + 0.9; ring.material.uniforms.k.value = ease(clamp01((t - IMP) / 0.9)); }
+    }, hit() { sp.burst(to, 30, 0xfff27a, 0.1, 2.8, 0.7); sp.burst(to, 20, 0xffffff, 0.08, 3, 0.5); fx.flash('rgba(255,245,170,.85)'); } };
+  },
+  // Rock Roll: a huge boulder rolls in and slams into the foe, shattering into rubble in a cloud of dust
+  Stone(h, sp, fx, from, to, size) {
+    const geo = new THREE.IcosahedronGeometry(size * 0.75, 1), P = geo.attributes.position; for (let i = 0; i < P.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(P, i); v.multiplyScalar(0.85 + 0.3 * Math.abs(Math.sin(v.x * 9 + v.y * 7 + v.z * 5))); P.setXYZ(i, v.x, v.y, v.z); } geo.computeVertexNormals();
+    geo.scale(0.72, 0.72, 0.72); // (a boulder about as tall as the Kiki)
+    const rock = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x9c8466, roughness: 0.95, flatShading: true })); rock.castShadow = true; h.g.add(rock); rock.visible = false;
+    const chunks = [], dust = [], ring = ground(RING, 0xe0b070, size * 6); ring.position.set(to.x, 0.02, to.z); h.g.add(ring); ring.visible = false; const IMP = 1.3;
+    // (it bursts up out of the ground a third of the way to the foe, then rolls in: started at the Kiki, nearest the
+    // camera, it filled the screen)
+    const start = new THREE.Vector3().lerpVectors(from, to, 0.35).setY(size * 0.42), R0 = size * 0.42;
+    return { impact: IMP, end: 2.3, step(t, dt) {
+      if (t >= 0.55 && t < 0.8) { const k = clamp01((t - 0.55) / 0.25); rock.visible = true; rock.position.copy(start).setY(-R0 + (R0 + start.y) * ease(k)); if (Math.random() < 0.6) sp.burst(start.clone().setY(0.05), 2, 0xc9b08a, 0.08, 0.8, 0.5); }
+      if (t >= 0.8 && t < IMP) { const k = clamp01((t - 0.8) / (IMP - 0.8)); rock.visible = true; rock.position.copy(arc(start, to, k * k, 0.25 * Math.abs(Math.sin(k * Math.PI * 2)))); rock.rotation.x -= dt * 9; rock.rotation.z += dt * 3;
+        if (Math.random() < 0.5) { const d = sprite(dotTex(), 0xc9b08a, 0.18); d.material.opacity = 0.5; d.position.copy(rock.position).setY(0.08); h.g.add(d); dust.push({ s: d, t0: t, v: new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.3, (Math.random() - 0.5) * 0.4) }); } }
+      if (t >= IMP && rock.visible) { rock.visible = false; for (let i = 0; i < 16; i++) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(size * (0.08 + Math.random() * 0.12), 0), rock.material); c.position.copy(to); h.g.add(c); const v = new THREE.Vector3().randomDirection(); v.y = Math.abs(v.y) + 0.5; chunks.push({ c, v: v.multiplyScalar(1.5 + Math.random() * 2.2), r: new THREE.Vector3(Math.random() * 9, Math.random() * 9, 0) }); }
+        for (let i = 0; i < 18; i++) { const d = sprite(dotTex(), 0xc9b08a, 0.4 + Math.random() * 0.4); d.material.opacity = 0.7; d.position.copy(to).setY(0.15); h.g.add(d); dust.push({ s: d, t0: t, v: new THREE.Vector3().randomDirection().setY(Math.random() * 0.5).multiplyScalar(1.2) }); } }
+      for (const c of chunks) { c.v.y -= 7 * dt; c.c.position.addScaledVector(c.v, dt); if (c.c.position.y < 0.03) { c.c.position.y = 0.03; c.v.multiplyScalar(0.4); c.v.y = Math.abs(c.v.y) * 0.3; } c.c.rotation.x += c.r.x * dt; c.c.rotation.y += c.r.y * dt; }
+      for (const d of dust) { d.s.position.addScaledVector(d.v, dt); d.v.multiplyScalar(1 - dt * 2); d.s.scale.multiplyScalar(1 + dt * 0.9); d.s.material.opacity = Math.max(0, 0.7 - (t - d.t0) * 0.7); }
+      if (t >= IMP) { ring.visible = t < IMP + 0.8; ring.material.uniforms.k.value = ease(clamp01((t - IMP) / 0.8)); }
+    }, hit() { sp.burst(to, 20, 0xe8c48a, 0.1, 2.2, 0.8); sp.burst(to, 12, 0xffffff, 0.07, 1.8, 0.5); fx.flash('rgba(230,190,130,.6)'); } };
+  },
+  // Dream Spiral: a galaxy opens under the foe and whirls faster and faster, pulling in the stars, then collapses in a burst
+  Moon(h, sp, fx, from, to, size) {
+    const gal = ground(GALAXY, 0x9c5cff, size * 7.5); gal.position.set(to.x, 0.03, to.z); h.g.add(gal);
+    const ring = ground(RING, 0xc9a4ff, size * 7); ring.position.set(to.x, 0.02, to.z); h.g.add(ring); ring.visible = false; const IMP = 1.35;
+    return { impact: IMP, end: 2.2, step(t) {
+      const open = clamp01((t - 0.55) / 0.5), shut = clamp01((t - (IMP - 0.12)) / 0.2); gal.material.uniforms.t.value = t * (1 + 2 * open); gal.material.uniforms.k.value = open * (1 - shut) * 2.1; gal.scale.setScalar(0.3 + 0.7 * ease(open) - 0.25 * shut); gal.rotation.z = -t * 2 * open;
+      if (t > 0.7 && t < IMP && Math.random() < 0.9) sp.implode(to.clone().setY(0.1), size * 1.8, 2, 0xd9b8ff, 0.06, 0.5);
+      if (t >= IMP) { ring.visible = t < IMP + 0.8; ring.material.uniforms.k.value = ease(clamp01((t - IMP) / 0.8)); }
+    }, hit() { sp.burst(to, 36, 0xc9a4ff, 0.12, 2.8, 1.0); sp.burst(to, 24, 0xffffff, 0.08, 3.2, 0.7); sp.burst(to, 12, 0xffc4e4, 0.1, 2, 0.8); fx.flash('rgba(170,110,255,.75)'); } };
+  },
+};
+
+/** A charged attack: the charge-up, then the element's signature move. size: the attacker's height, in the scene. */
+export function chargedAttack(scene, sparkles, fx, el, from, to, size) {
+  const h = holder(scene), col = { Leaf: 0x5fd34b, Water: 0x36b6ff, Ember: 0xff6a1a, Spark: 0xffd23f, Stone: 0xd9a35a, Moon: 0x9c5cff }[el] || 0xffffff;
+  const charge = chargeUp(h, sparkles, el, from, col, size), move = (MOVES[el] || MOVES.Leaf)(h, sparkles, fx, from, to, size);
+  let t = 0, hit = false;
+  fx.vibe([8, 50, 10, 45, 14, 40, 18, 35, 24, 30, 30]); fx.sfx('rise', 0.45); // (a rising rumble as it charges)
+  return { impact: move.impact, update(dt) {
+    t += dt; charge(t); move.step(t, dt);
+    if (!hit && t >= move.impact) { hit = true; move.hit(); fx.shake(18, 650); fx.vibe([90, 30, 160, 40, 240]); }
+    if (t > move.end) { h.done(); return false; } return true;
+  } };
+}
