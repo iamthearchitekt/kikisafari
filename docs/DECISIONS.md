@@ -1038,3 +1038,13 @@ attack sound changed); they're back.
 Owner: "explorer page not showing me and my guy", "I'm not even seeing my guy": the live 3D scene of you and your buddy
 (section 56) showed nothing on the owner's phone, though it worked in testing. The explorer page now shows your
 explorer's picture (as it always did) with your buddy's picture at your side, gently bobbing.
+
+## 59. Quick attacks you can see; a bigger buddy beside you (owner)
+
+- Quick attacks (owner: "the big attack is great, but the small one sucks": a few specks too small to see on a phone):
+  the attacker lunges, and a real little shot in its element flies over with a glowing comet trail (a fire dart, a water
+  bubble, three razor leaves, a zigzag of lightning, a tumbling pebble with dust, a star glint), landing with a white
+  flash, sparkles, a ring racing out over the ground and the foe knocked back a little. Still about a third of a second.
+- The page of you and your buddy (owner: "buddy Kikis have to appear 50% larger next to their players", "stagger them a
+  little behind the player avatar", "only when I view him on the page that shows us beside each other", "they are fine
+  smaller on the map"): the buddy's picture half as big again, set a little behind you. The map buddy is unchanged.
