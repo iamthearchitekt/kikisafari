@@ -11,7 +11,7 @@
 // (battle.js) runs them, shows the damage at the impact, and pauses itself while a charged one plays.
 // All the glowing shaders only add light (art.js lightOnly), so the see-through sky behind a battle never turns black.
 import * as THREE from '../vendor/three.module.min.js';
-import { lightOnly } from './art.js';
+import { lightOnly, elementShape, ELEMENT_FX, SOLID_SHAPES } from './art.js';
 
 // ---------- little textures, drawn once ----------
 const TEX = {};
@@ -131,9 +131,11 @@ export function quickAttack(scene, sparkles, el, from, to, size = 0.7) {
     for (const p of parts) { p.o.visible = k < 1; p.o.position.copy(at).add(p.off.clone().multiplyScalar(1 - k * 0.7)); if (p.o.isSprite) p.o.material.rotation = t * p.spin; else if (p.o.isMesh && !p.o.material.uniforms) p.o.rotation.set(t * p.spin, t * p.spin * 0.7, 0); if (p.fire) p.o.material.uniforms.t.value = t * 3; }
     if (bolt) { bolt.material.uniforms.k.value = t < FLY + 0.12 ? (Math.random() < 0.7 ? 1.4 : 0.5) : Math.max(0, 1 - (t - FLY - 0.12) * 6); bolt.visible = t < FLY + 0.3; }
     // (the comet trail: glowing motes left behind it, fading fast)
+    // (and the element's own little shapes shed along the way, as in its aura: flames, bubbles, crackles, leaves, chips, stars)
+    if (k < 1 && Math.random() < 0.7) sparkles.shapes(at, 1, el, { size: sz * 0.15, speed: 0.3, life: 0.4, extra: false });
     if (k < 1 && !bolt) for (let i = 0; i < 3; i++) { const m = sprite(dotTex(), Q.trail, sz * 0.3, !Q.dust); m.position.copy(at).add(new THREE.Vector3((Math.random() - 0.5) * sz * 0.1, (Math.random() - 0.5) * sz * 0.1, 0)); if (Q.dust) m.material.opacity = 0.8; h.g.add(m); trail.push({ m, a: 0 }); }
     for (const tr of trail) { tr.a += dt; const f = 1 - tr.a / 0.32; tr.m.visible = f > 0; tr.m.material.opacity = Math.max(0, f) * (Q.dust ? 0.8 : 1); tr.m.scale.setScalar(sz * 0.3 * (0.3 + f)); }
-    if (!hit && t >= FLY) { hit = true; ring.visible = true; pop.visible = true; sparkles.burst(to, 16, Q.color, 0.11, 1.4, 0.45); sparkles.burst(to, 8, 0xffffff, 0.08, 1.1, 0.35); }
+    if (!hit && t >= FLY) { hit = true; ring.visible = true; pop.visible = true; sparkles.shapes(to, 10, el, { size: sz * 0.2, speed: 1.5, life: 0.6 }); sparkles.burst(to, 8, 0xffffff, 0.08, 1.1, 0.35); }
     if (hit) { const a = clamp01((t - FLY) / 0.35); ring.material.uniforms.k.value = ease(a); ring.visible = a < 1; pop.position.copy(to); pop.scale.setScalar(sz * (0.3 + 1.5 * ease(clamp01((t - FLY) / 0.16)))); pop.material.opacity = Math.max(0, 1 - (t - FLY) / 0.2); pop.material.rotation = t * 4; }
     if (t > FLY + 0.4) { h.done(); return false; } return true;
   } };
@@ -145,7 +147,8 @@ const CHARGE = 0.75; // the charge-up, the same for every move
 /** The charge-up under the attacker: a ring of light on the ground and motes of its element spiralling up. */
 function chargeUp(h, sparkles, el, from, color, size) {
   const g = ground(GLOW, color, size * 2.6); g.position.set(from.x, 0.01, from.z); h.g.add(g);
-  const motes = []; for (let i = 0; i < 14; i++) { const s = sprite(dotTex(), color, 0.07, true); h.g.add(s); motes.push({ s, a: i / 14 * Math.PI * 2, r: size * (0.9 + Math.random() * 0.4) }); }
+  const F = ELEMENT_FX[el] || ELEMENT_FX.Leaf, solid = SOLID_SHAPES.has(F.main); // (the motes are its element's own shape)
+  const motes = []; for (let i = 0; i < 14; i++) { const s = sprite(elementShape(F.main), solid ? F.cols[i % F.cols.length] : color, 0.13, !solid); h.g.add(s); motes.push({ s, a: i / 14 * Math.PI * 2, r: size * (0.9 + Math.random() * 0.4) }); }
   return t => {
     const k = clamp01(t / CHARGE); g.material.uniforms.t.value = t; g.material.uniforms.k.value = t < CHARGE ? 0.4 + 1.4 * k : Math.max(0, 1.8 - (t - CHARGE) * 3);
     for (const m of motes) { const kk = clamp01(t / CHARGE); m.s.visible = t < CHARGE + 0.1; m.a += 0.12 + 0.25 * kk; const r = m.r * (1 - 0.6 * kk); m.s.position.set(from.x + Math.cos(m.a) * r, 0.05 + kk * size * 1.2 + Math.sin(m.a * 2) * 0.05, from.z + Math.sin(m.a) * r); }
@@ -163,10 +166,10 @@ const MOVES = {
     return { impact: IMP, end: 2.1, step(t) {
       flames.forEach((f, i) => { const a = i / flames.length * Math.PI * 2 + t * 9, r = size * (0.75 - 0.5 * clamp01((t - 0.45) / 0.3)); f.visible = t < 0.8; f.position.set(from.x + Math.cos(a) * r, from.y * 0.6 + Math.sin(t * 7 + i) * 0.05, from.z + Math.sin(a) * r); f.material.uniforms.t.value = t + i; f.material.uniforms.k.value = 0.6; });
       if (t >= 0.72 && t < IMP) { const k = clamp01((t - 0.72) / (IMP - 0.72)); ball.visible = true; ball.position.copy(arc(from, to, ease(k), 0.5)); ball.scale.setScalar(size * (0.6 + 0.6 * k)); ball.material.uniforms.t.value = t; ball.material.uniforms.k.value = 0.4;
-        if (Math.random() < 0.8) sp.burst(ball.position.clone(), 2, 0xffb000, 0.06, 0.25, 0.35); }
+        if (Math.random() < 0.8) sp.shapes(ball.position.clone(), 1, 'Ember', { size: size * 0.2, speed: 0.4, life: 0.5 }); }
       if (t >= IMP) { ball.visible = false; const k = clamp01((t - IMP) / 0.75); boom.visible = k < 1; boom.position.copy(to); boom.scale.setScalar(size * (1 + 3.4 * ease(k))); boom.material.uniforms.t.value = t * 1.5; boom.material.uniforms.k.value = 0.4 + k; boom.material.uniforms.color.value.setHex(k < 0.3 ? 0xff6a1a : 0xff3a0a);
         ring.visible = k < 1; ring.material.uniforms.k.value = ease(k); }
-    }, hit() { sp.burst(to, 40, 0xff8a1f, 0.14, 2.6, 1.0); sp.burst(to, 26, 0xffe27a, 0.1, 3.2, 0.8); sp.burst(to, 14, 0xffffff, 0.08, 2, 0.6); fx.flash('rgba(255,120,30,.75)'); } };
+    }, hit() { sp.shapes(to, 22, 'Ember', { size: size * 0.26, speed: 2.4, life: 1.0 }); sp.burst(to, 24, 0xff8a1f, 0.14, 2.6, 1.0); sp.burst(to, 26, 0xffe27a, 0.1, 3.2, 0.8); sp.burst(to, 14, 0xffffff, 0.08, 2, 0.6); fx.flash('rgba(255,120,30,.75)'); } };
   },
   // Bubble Burst: a great shimmering bubble swells round the foe, wobbles, and bursts in a splash
   Water(h, sp, fx, from, to, size) {
@@ -174,12 +177,12 @@ const MOVES = {
     const ring = ground(RING, 0x36b6ff, size * 6); ring.position.set(to.x, 0.02, to.z); h.g.add(ring); ring.visible = false;
     const drops = []; const IMP = 1.4;
     return { impact: IMP, end: 2.2, step(t, dt) {
-      if (t > 0.55 && t < 0.9 && Math.random() < 0.7) sp.burst(from.clone().add(new THREE.Vector3(0, 0.2, 0)), 1, 0x9fdcff, 0.06, 1.2, 0.5);
+      if (t > 0.55 && t < 0.9 && Math.random() < 0.7) sp.shapes(from.clone().add(new THREE.Vector3(0, 0.2, 0)), 1, 'Water', { size: size * 0.18, speed: 1.6, life: 0.7, extra: false });
       if (t >= 0.75 && t < IMP) { const k = clamp01((t - 0.75) / 0.4); bub.visible = true; bub.position.copy(to); bub.scale.setScalar(size * (0.3 + 2.2 * ease(k)) * (1 + 0.06 * Math.sin(t * 22) * (t > 1.15 ? 1 : 0))); bub.material.uniforms.t.value = t; bub.material.uniforms.k.value = 1; }
       if (t >= IMP) { const k = clamp01((t - IMP) / 0.25); bub.visible = k < 1; bub.scale.setScalar(size * 2.5 * (1 + 0.4 * k)); bub.material.uniforms.k.value = 1 - k; ring.visible = t < IMP + 0.7; ring.material.uniforms.k.value = ease(clamp01((t - IMP) / 0.7)); }
       for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; d.v.y -= 6 * dt; d.s.position.addScaledVector(d.v, dt); d.s.material.opacity = Math.max(0, 1 - (t - d.t0) / 0.8); if (d.s.position.y < 0) { d.s.visible = false; } }
       this.spray = () => { for (let i = 0; i < 46; i++) { const s = sprite(dropTex(), 0x9fdcff, 0.08 + Math.random() * 0.06); h.g.add(s); s.position.copy(to); const v = new THREE.Vector3().randomDirection(); v.y = Math.abs(v.y) + 0.4; drops.push({ s, v: v.multiplyScalar(1.6 + Math.random() * 1.8), t0: t }); } };
-    }, hit() { this.spray && this.spray(); sp.burst(to, 30, 0x9fdcff, 0.1, 2.4, 0.8); sp.burst(to, 16, 0xffffff, 0.08, 2, 0.6); fx.flash('rgba(80,190,255,.7)'); } };
+    }, hit() { this.spray && this.spray(); sp.shapes(to, 20, 'Water', { size: size * 0.26, speed: 2.4, life: 1.0 }); sp.burst(to, 16, 0x9fdcff, 0.1, 2.4, 0.8); sp.burst(to, 16, 0xffffff, 0.08, 2, 0.6); fx.flash('rgba(80,190,255,.7)'); } };
   },
   // Petal Storm: a giant flower blooms under the foe, then bursts into a whirling storm of petals and leaves
   Leaf(h, sp, fx, from, to, size) {
@@ -192,7 +195,7 @@ const MOVES = {
       if (t >= 0.7) { flower.visible = t < IMP + 0.15; const k = clamp01((t - 0.7) / 0.45); petals.forEach(p => { p.children[0].rotation.x = -Math.PI / 2 + (1 - ease(k)) * 1.3; }); flower.rotation.y = t * 0.8; flower.scale.setScalar(0.4 + 0.8 * ease(k)); }
       heart.material.uniforms.t.value = t; heart.material.uniforms.k.value = t < 0.7 ? 0 : t < IMP ? (t - 0.7) * 3 : Math.max(0, 1.6 - (t - IMP) * 2);
       if (t >= IMP) for (const p of storm) { p.s.visible = t < IMP + 0.9; p.a += p.v * dt * 3; p.y += dt * (1.4 + p.v * 0.3); p.r += dt * 0.25; p.s.position.set(to.x + Math.cos(p.a) * p.r, p.y, to.z + Math.sin(p.a) * p.r); p.s.material.rotation += dt * 5; p.s.material.opacity = Math.max(0, 1 - (t - IMP) / 0.9); }
-    }, hit() { sp.burst(to, 26, 0x9fe85a, 0.1, 2.2, 0.9); sp.burst(to, 20, 0xffc4e4, 0.1, 2.6, 0.8); fx.flash('rgba(140,230,120,.65)'); } };
+    }, hit() { sp.shapes(to, 18, 'Leaf', { size: size * 0.28, speed: 2.2, life: 1.1 }); sp.burst(to, 14, 0x9fe85a, 0.1, 2.2, 0.9); sp.burst(to, 20, 0xffc4e4, 0.1, 2.6, 0.8); fx.flash('rgba(140,230,120,.65)'); } };
   },
   // Thunder Hug: the sky darkens, and bolt after bolt of lightning crashes down on the foe
   Spark(h, sp, fx, from, to, size) {
@@ -206,11 +209,11 @@ const MOVES = {
       const m = new THREE.Mesh(geo, lightOnly(new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: BILL, fragmentShader: BOLT }))); m.renderOrder = 8; m.visible = false; h.g.add(m); bolts.push({ m, when }); };
     strike(1.0, 0); strike(1.13, -0.25); strike(1.27, 0.22); const IMP = 1.0; let flashed = 0;
     return { impact: IMP, end: 2.0, step(t) {
-      if (t > 0.3 && t < 0.9 && Math.random() < 0.5) sp.burst(from.clone().add(new THREE.Vector3((Math.random() - 0.5) * size, Math.random() * size, 0)), 1, 0xfff27a, 0.05, 0.8, 0.2);
+      if (t > 0.3 && t < 0.9 && Math.random() < 0.5) sp.shapes(from.clone().add(new THREE.Vector3((Math.random() - 0.5) * size, Math.random() * size, 0)), 1, 'Spark', { size: size * 0.22, speed: 0.3, life: 0.25, extra: false });
       bolts.forEach((b, i) => { const a = t - b.when; b.m.visible = a >= 0 && a < 0.28; b.m.material.uniforms.k.value = a < 0.05 ? 1.6 : Math.max(0, 1.2 - a * 4) * (0.6 + 0.4 * Math.random());
-        if (a >= 0 && flashed <= i) { flashed = i + 1; if (i) { fx.flash('rgba(255,250,200,.6)'); fx.sfx('hit', 0.4, 0.7); sp.burst(to, 14, 0xfff27a, 0.08, 2.2, 0.5); } } });
+        if (a >= 0 && flashed <= i) { flashed = i + 1; if (i) { fx.flash('rgba(255,250,200,.6)'); fx.sfx('hit', 0.4, 0.7); sp.shapes(to, 8, 'Spark', { size: size * 0.28, speed: 1.6, life: 0.5 }); } } });
       if (t >= IMP) { ring.visible = t < IMP + 0.9; ring.material.uniforms.k.value = ease(clamp01((t - IMP) / 0.9)); }
-    }, hit() { sp.burst(to, 30, 0xfff27a, 0.1, 2.8, 0.7); sp.burst(to, 20, 0xffffff, 0.08, 3, 0.5); fx.flash('rgba(255,245,170,.85)'); } };
+    }, hit() { sp.shapes(to, 16, 'Spark', { size: size * 0.3, speed: 1.8, life: 0.6 }); sp.burst(to, 20, 0xfff27a, 0.1, 2.8, 0.7); sp.burst(to, 20, 0xffffff, 0.08, 3, 0.5); fx.flash('rgba(255,245,170,.85)'); } };
   },
   // Rock Roll: a huge boulder rolls in and slams into the foe, shattering into rubble in a cloud of dust
   Stone(h, sp, fx, from, to, size) {
@@ -222,7 +225,7 @@ const MOVES = {
     // camera, it filled the screen)
     const start = new THREE.Vector3().lerpVectors(from, to, 0.35).setY(size * 0.42), R0 = size * 0.42;
     return { impact: IMP, end: 2.3, step(t, dt) {
-      if (t >= 0.55 && t < 0.8) { const k = clamp01((t - 0.55) / 0.25); rock.visible = true; rock.position.copy(start).setY(-R0 + (R0 + start.y) * ease(k)); if (Math.random() < 0.6) sp.burst(start.clone().setY(0.05), 2, 0xc9b08a, 0.08, 0.8, 0.5); }
+      if (t >= 0.55 && t < 0.8) { const k = clamp01((t - 0.55) / 0.25); rock.visible = true; rock.position.copy(start).setY(-R0 + (R0 + start.y) * ease(k)); if (Math.random() < 0.6) sp.shapes(start.clone().setY(0.05), 1, 'Stone', { size: size * 0.16, speed: 1.4, life: 0.6, extra: false }); }
       if (t >= 0.8 && t < IMP) { const k = clamp01((t - 0.8) / (IMP - 0.8)); rock.visible = true; rock.position.copy(arc(start, to, k * k, 0.25 * Math.abs(Math.sin(k * Math.PI * 2)))); rock.rotation.x -= dt * 9; rock.rotation.z += dt * 3;
         if (Math.random() < 0.5) { const d = sprite(dotTex(), 0xc9b08a, 0.18); d.material.opacity = 0.5; d.position.copy(rock.position).setY(0.08); h.g.add(d); dust.push({ s: d, t0: t, v: new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.3, (Math.random() - 0.5) * 0.4) }); } }
       if (t >= IMP && rock.visible) { rock.visible = false; for (let i = 0; i < 16; i++) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(size * (0.08 + Math.random() * 0.12), 0), rock.material); c.position.copy(to); h.g.add(c); const v = new THREE.Vector3().randomDirection(); v.y = Math.abs(v.y) + 0.5; chunks.push({ c, v: v.multiplyScalar(1.5 + Math.random() * 2.2), r: new THREE.Vector3(Math.random() * 9, Math.random() * 9, 0) }); }
@@ -230,7 +233,7 @@ const MOVES = {
       for (const c of chunks) { c.v.y -= 7 * dt; c.c.position.addScaledVector(c.v, dt); if (c.c.position.y < 0.03) { c.c.position.y = 0.03; c.v.multiplyScalar(0.4); c.v.y = Math.abs(c.v.y) * 0.3; } c.c.rotation.x += c.r.x * dt; c.c.rotation.y += c.r.y * dt; }
       for (const d of dust) { d.s.position.addScaledVector(d.v, dt); d.v.multiplyScalar(1 - dt * 2); d.s.scale.multiplyScalar(1 + dt * 0.9); d.s.material.opacity = Math.max(0, 0.7 - (t - d.t0) * 0.7); }
       if (t >= IMP) { ring.visible = t < IMP + 0.8; ring.material.uniforms.k.value = ease(clamp01((t - IMP) / 0.8)); }
-    }, hit() { sp.burst(to, 20, 0xe8c48a, 0.1, 2.2, 0.8); sp.burst(to, 12, 0xffffff, 0.07, 1.8, 0.5); fx.flash('rgba(230,190,130,.6)'); } };
+    }, hit() { sp.shapes(to, 20, 'Stone', { size: size * 0.2, speed: 2.6, life: 1.0 }); sp.burst(to, 12, 0xe8c48a, 0.1, 2.2, 0.8); sp.burst(to, 12, 0xffffff, 0.07, 1.8, 0.5); fx.flash('rgba(230,190,130,.6)'); } };
   },
   // Dream Spiral: a galaxy opens under the foe and whirls faster and faster, pulling in the stars, then collapses in a burst
   Moon(h, sp, fx, from, to, size) {
@@ -240,7 +243,7 @@ const MOVES = {
       const open = clamp01((t - 0.55) / 0.5), shut = clamp01((t - (IMP - 0.12)) / 0.2); gal.material.uniforms.t.value = t * (1 + 2 * open); gal.material.uniforms.k.value = open * (1 - shut) * 2.1; gal.scale.setScalar(0.3 + 0.7 * ease(open) - 0.25 * shut); gal.rotation.z = -t * 2 * open;
       if (t > 0.7 && t < IMP && Math.random() < 0.9) sp.implode(to.clone().setY(0.1), size * 1.8, 2, 0xd9b8ff, 0.06, 0.5);
       if (t >= IMP) { ring.visible = t < IMP + 0.8; ring.material.uniforms.k.value = ease(clamp01((t - IMP) / 0.8)); }
-    }, hit() { sp.burst(to, 36, 0xc9a4ff, 0.12, 2.8, 1.0); sp.burst(to, 24, 0xffffff, 0.08, 3.2, 0.7); sp.burst(to, 12, 0xffc4e4, 0.1, 2, 0.8); fx.flash('rgba(170,110,255,.75)'); } };
+    }, hit() { sp.shapes(to, 22, 'Moon', { size: size * 0.24, speed: 2.4, life: 1.1 }); sp.burst(to, 22, 0xc9a4ff, 0.12, 2.8, 1.0); sp.burst(to, 24, 0xffffff, 0.08, 3.2, 0.7); sp.burst(to, 12, 0xffc4e4, 0.1, 2, 0.8); fx.flash('rgba(170,110,255,.75)'); } };
   },
 };
 

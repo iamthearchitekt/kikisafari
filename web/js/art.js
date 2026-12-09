@@ -153,8 +153,21 @@ function armGeometry() {
   });
 }
 const M4 = (x, y, z, rx, ry, sx, sy, sz) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')), new THREE.Vector3(sx, sy, sz));
-function merge(parts) {
+/** Merge parts ([geometry, matrix]) into one geometry. With sway ({ base: y, whole }), a crown's leaves and flames
+ *  carry how far each point is from its own leaf's (or flame's) base, a phase, and which way it moves (crownMotion):
+ *  1 a leaf in the wind, 2 a flame, 3 a whole little tree or flower swaying from the crown's base. */
+const SWAY_KIND = { leaf: 1, flame: 2 };
+function merge(parts, sway = null) {
   const geos = parts.map(([g, m]) => { const c = g.clone(); c.applyMatrix4(m); return c.index ? c.toNonIndexed() : c; });
+  let sw = null;
+  if (sway) {
+    const kinds = parts.map(([g, , tag]) => SWAY_KIND[g.userData.sway] || (sway.whole && tag !== 'still' ? 3 : 0));
+    if (kinds.some(k => k)) {
+      sw = []; const o = new THREE.Vector3(), v = new THREE.Vector3();
+      geos.forEach((g, i) => { const k = kinds[i], p = g.attributes.position, ph = k === 3 ? 0 : Math.random() * 6.28; o.set(0, 0, 0).applyMatrix4(parts[i][1]);
+        for (let j = 0; j < p.count; j++) { v.fromBufferAttribute(p, j); sw.push(k === 0 ? 0 : k === 3 ? Math.max(0, v.y - sway.base) * 0.75 : v.distanceTo(o), ph, k); } });
+    }
+  }
   let n = 0; for (const g of geos) n += g.attributes.position.count;
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
   let o = 0;
@@ -165,6 +178,7 @@ function merge(parts) {
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  if (sw) { out.setAttribute('sway', new THREE.Float32BufferAttribute(sw, 3)); out.userData.sway = true; }
   return out;
 }
 function feetGeometry() {
@@ -188,7 +202,7 @@ export function leafGeometry(width, round, base, tip, strongTip, detail = 1) {
     cols.push(c.r * shade, c.g * shade, c.b * shade * 0.95);
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-  g.computeVertexNormals();
+  g.computeVertexNormals(); g.userData.sway = 'leaf'; // (it sways in the wind on a Kiki's head: crownMotion)
   return g;
 }
 // ---------- crowns (Phase 2: one builder per crown style; all parts are vertex-coloured and merged) ----------
@@ -211,7 +225,7 @@ function flameGeo(h, w, a, b, bend = 0) {
   const pts = []; for (let i = 0; i <= 18; i++) { const t = i / 18; pts.push(new THREE.Vector2(Math.max(1e-4, w * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.6)), 1.1) * (1 - 0.25 * t)), t * h)); }
   const g = new THREE.LatheGeometry(pts, 14), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const t = p.getY(i) / h; p.setX(i, p.getX(i) + bend * t * t * h); }
-  g.computeVertexNormals(); return vgrad(g, a, b, 0.05 * h, 0.85 * h);
+  g.computeVertexNormals(); const out = vgrad(g, a, b, 0.05 * h, 0.85 * h); out.userData.sway = 'flame'; return out; // (it flickers: crownMotion)
 }
 function extrude(points, depth, a, b, h) {
   const s = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
@@ -354,7 +368,7 @@ function oakLeafGeometry(base, tip) {
     const nx = x * k * 0.42, ny = y * k * 0.04 + Math.abs(nx) * 0.35 - 0.12 * u * u; p.setXYZ(i, nx, ny, u);
     const vein = Math.max(0, 1 - Math.abs(nx) / 0.025), c = b.clone().lerp(t, smooth(0.3, 1, u) * 0.6).multiplyScalar(Math.min(1, 0.78 + 0.18 * u + 0.12 * vein)); cols.push(c.r, c.g, c.b);
   }
-  g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.computeVertexNormals(); return g;
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.computeVertexNormals(); g.userData.sway = 'leaf'; return g;
 }
 /** A small acorn (nut and cap), hanging from y=0 down. */
 function acornNut(capC) {
@@ -832,10 +846,66 @@ function crownGeometry(id, look, key = id) {
     const k = fan || look.crown === 'seedling' || look.crown === 'bloom' ? 1 : (CROWN_SCALE[look.crown] || 1.35);
     if (k !== 1) { const m = new THREE.Matrix4().makeTranslation(0, baseY, 0).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(0, -baseY, 0)); parts = parts.map(([g, mm, tag]) => [g, m.clone().multiply(mm), tag]); }
     const lit = parts.filter(p => p[2] !== 'glow'), glow = parts.filter(p => p[2] === 'glow');
-    const out = { main: merge(lit), glow: glow.length ? merge(glow) : null };
+    // (leaves and flames move on their own; a little tree or flower sways as a whole: owner, "leaves on Kikis' heads sway
+    // in the wind", "this is what's making it feel real")
+    const sway = { base: baseY, whole: !!WHOLE_SWAY[look.crown] };
+    const out = { main: merge(lit, sway), glow: glow.length ? merge(glow, sway) : null };
     out.main.userData.shared = true; if (out.glow) out.glow.userData.shared = true;
     return out;
   });
+}
+const WHOLE_SWAY = { oak: 1, evergreen: 1, lily: 1, lotus: 1 };
+// ---------- living crowns ----------
+// (owner: "leaves on Kikis' heads sway in the wind", "three Kikis' head flames moving", "mushrooms pulse", "give these
+// animations some weight", "this is what's making it feel real if we do it right")
+// Each Kiki gets its own copy of its crown's materials, moved in the shader (no extra objects): leaves sway in the wind,
+// stronger towards their tips, with the odd gust and a flutter; flames lick and flicker, their tips leaping; a little
+// tree or flower sways from its base. And they have weight: when the Kiki hops or moves, its leaves and flames lag
+// behind, then swing back past and settle (a spring). A mushroom Kiki's glowing cap pulses softly.
+const CROWN_T = { value: 0 };
+const SWAY_GLSL = `#include <begin_vertex>
+  if (sway.z > .5) {
+    float w2 = sway.x * sway.x, ph = sway.y + crownPh, t = crownT; vec3 d = vec3(0.);
+    if (sway.z < 1.5) { // a leaf in the wind: a slow sway that comes and goes in gusts, and a flutter at the tip
+      float gust = .55 + .45 * sin(t * .63 + ph * .2) * sin(t * .29 + 1.3 + crownPh);
+      d.x = (sin(t * 1.9 + ph) * gust + .22 * sin(t * 5.3 + ph * 2.3)) * .13 * w2;
+      d.z = sin(t * 1.5 + ph * 1.7) * gust * .08 * w2; d.y = -.03 * w2 * (.5 + .5 * sin(t * 1.9 + ph));
+    } else if (sway.z < 2.5) { // a flame: licking and flickering up its length, its tip leaping
+      float y = position.y * 7.;
+      d.x = (sin(t * 8.3 + ph - y) * .6 + sin(t * 13.1 + ph * 2. - y * 1.3) * .4) * .07 * w2;
+      d.z = (sin(t * 7.1 + ph * 3. - y) * .5 + sin(t * 11.7 + ph - y * 1.7) * .3) * .05 * w2;
+      d.y = (.5 + .5 * sin(t * 9.7 + ph * 1.3)) * (.6 + .4 * sin(t * 4.1 + ph)) * .09 * w2;
+    } else { // a little tree or flower swaying as a whole
+      float gust = .6 + .4 * sin(t * .63 + ph * .2) * sin(t * .29 + 1.3 + crownPh);
+      d.x = sin(t * 1.4 + ph) * gust * .05 * w2; d.z = sin(t * 1.1 + ph * 1.3) * gust * .035 * w2;
+    }
+    transformed += d + crownLag * w2;
+  }`;
+function crownCopy(src, U, key) {
+  const m = src.clone(), prev = src.onBeforeCompile, base = src.customProgramCacheKey.bind(src);
+  m.onBeforeCompile = (sh, r) => { if (prev) prev.call(m, sh, r); sh.uniforms.crownT = CROWN_T; sh.uniforms.crownLag = U.lag; sh.uniforms.crownPh = U.ph;
+    sh.vertexShader = 'attribute vec3 sway; uniform float crownT, crownPh; uniform vec3 crownLag;\n' + sh.vertexShader.replace('#include <begin_vertex>', SWAY_GLSL); };
+  m.customProgramCacheKey = () => base() + '|' + key; return m;
+}
+const _cw = new THREE.Vector3(), _cv = new THREE.Vector3(), _cm3 = new THREE.Matrix3(), _cm4 = new THREE.Matrix4();
+function crownMotion(cm, gm, pulse) {
+  const moves = cm.geometry.userData.sway, glowMoves = gm && gm.geometry.userData.sway;
+  if (!moves && !glowMoves && !(pulse && gm)) return;
+  const U = { lag: { value: new THREE.Vector3() }, ph: { value: Math.random() * 40 } }, S = { p: null, t: 0, lag: new THREE.Vector3(), lv: new THREE.Vector3() };
+  if (moves) cm.material = crownCopy(cm.material, U, 'crown');
+  if (gm && (glowMoves || pulse)) { gm.material = glowMoves ? crownCopy(gm.material, U, 'crownGlow') : gm.material.clone(); }
+  // (the weight: where the crown is now against where it was, turned into a lag that springs back)
+  cm.onBeforeRender = () => {
+    const now = performance.now() / 1000; CROWN_T.value = now % 3600;
+    if (pulse && gm) gm.material.color.setScalar(0.8 + 0.4 * (0.5 + 0.5 * Math.sin(now * 1.7 + U.ph.value))); // (a soft glowing pulse)
+    if (!moves && !glowMoves) return;
+    cm.getWorldPosition(_cw); const dt = now - S.t; S.t = now;
+    if (!S.p || dt > 0.25 || dt <= 0) { S.p = _cw.clone(); return; }
+    _cv.subVectors(_cw, S.p).divideScalar(dt); S.p.copy(_cw);
+    _cm3.setFromMatrix4(_cm4.copy(cm.matrixWorld).invert()); _cv.applyMatrix3(_cm3).multiplyScalar(-0.05); // (into the Kiki's own units: it trails behind)
+    if (_cv.length() > 0.28) _cv.setLength(0.28);
+    const h = Math.min(dt, 0.05); S.lv.addScaledVector(_cv.sub(S.lag), 90 * h).multiplyScalar(1 - 9 * h); S.lag.addScaledVector(S.lv, h); U.lag.value.copy(S.lag);
+  };
 }
 let _glowMat = null;
 const glowMaterial = () => _glowMat || (_glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
@@ -911,7 +981,8 @@ export function makeKiki(id, height = 0.42, sparkle = false) {
     const pivot = new THREE.Object3D(); pivot.position.set(x, y, 0.05); pivot.rotation.z = rz; pivot.userData.rest = rz;
     pivot.add(new THREE.Mesh(armGeometry(), m.limb)); model.add(pivot); arms.push(pivot);
   }
-  { const cg = crownGeometry(id, look, key); model.add(new THREE.Mesh(cg.main, m.leaf)); if (cg.glow) { const gm = new THREE.Mesh(cg.glow, glowMaterial()); gm.userData.noInk = true; model.add(gm); } }
+  { const cg = crownGeometry(id, look, key), cm = new THREE.Mesh(cg.main, m.leaf); model.add(cm); let gm = null; if (cg.glow) { gm = new THREE.Mesh(cg.glow, glowMaterial()); gm.userData.noInk = true; model.add(gm); }
+    crownMotion(cm, gm, look.crown === 'mushroom'); }
   // they cast and catch real shadows (no outline: owner, "I don't like the black stroke around them")
   model.traverse(o => { if (o.isMesh && !o.userData.noInk && o.material.isMeshToonMaterial) o.castShadow = o.receiveShadow = true; });
   if (look.glow) { const s = glowShell(eggGeometry(), 0.8, 2.6, look.glow === true ? 0x7a00ff : look.glow); s.scale.set(1.18, 1.1, 1.18); s.position.y = -0.05; model.add(s); root.userData.glow = s; } // (a softer aura: it fogged the outline)
@@ -1280,9 +1351,54 @@ export function emberTexture() { // a soft hot dot
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,.75)'); g.addColorStop(0.6, 'rgba(255,255,255,.18)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   return _ember = new THREE.CanvasTexture(c);
 }
+// Each element's own particle shapes (owner: "they can't be all the same shape: sparks, embers and bubbles look different").
+// All drawn white and tinted by each particle's colour.
+const paintShape = draw => { const c = document.createElement('canvas'); c.width = c.height = 64; draw(c.getContext('2d')); return new THREE.CanvasTexture(c); };
+const SHAPES = {
+  // an ember: a little flame, round at the bottom and pointed at the top, with a soft glow
+  flame: () => paintShape(x => { x.shadowColor = '#fff'; x.shadowBlur = 9; const g = x.createRadialGradient(32, 43, 1, 32, 38, 26); g.addColorStop(0, '#fff'); g.addColorStop(0.55, 'rgba(255,255,255,.85)'); g.addColorStop(1, 'rgba(255,255,255,.4)');
+    x.fillStyle = g; x.beginPath(); x.moveTo(32, 5); x.bezierCurveTo(36, 17, 47, 28, 45, 42); x.arc(32, 42, 13, 0, Math.PI); x.bezierCurveTo(17, 28, 28, 17, 32, 5); x.fill(); }),
+  // a tiny hot dot (a spark off the fire; pollen)
+  dot: () => paintShape(x => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 30); g.addColorStop(0, '#fff'); g.addColorStop(0.35, 'rgba(255,255,255,.9)'); g.addColorStop(0.7, 'rgba(255,255,255,.25)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }),
+  // a bubble: a thin bright rim, a faint body, a shine spot, clear in the middle
+  bubble: () => paintShape(x => { const g = x.createRadialGradient(32, 32, 14, 32, 32, 29); g.addColorStop(0, 'rgba(255,255,255,.08)'); g.addColorStop(0.72, 'rgba(255,255,255,.35)'); g.addColorStop(0.9, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(32, 32, 29, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.95)'; x.beginPath(); x.ellipse(23, 22, 6.5, 4, -0.7, 0, 7); x.fill(); x.beginPath(); x.arc(41, 43, 2.2, 0, 7); x.fill(); }),
+  // a crackle of electricity: a jagged zigzag with a glow round it
+  bolt: () => paintShape(x => { const path = () => { x.beginPath(); x.moveTo(22, 4); x.lineTo(38, 22); x.lineTo(25, 30); x.lineTo(41, 46); x.lineTo(33, 50); x.lineTo(44, 61); };
+    x.lineJoin = 'miter'; x.lineCap = 'round'; x.shadowColor = '#fff'; x.shadowBlur = 8; x.strokeStyle = 'rgba(255,255,255,.6)'; x.lineWidth = 6; path(); x.stroke(); x.shadowBlur = 0; x.strokeStyle = '#fff'; x.lineWidth = 2.6; path(); x.stroke(); }),
+  // a leaf: a pointed oval with a vein
+  leaf: () => paintShape(x => { x.translate(32, 32); x.rotate(-0.7); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, -28); x.quadraticCurveTo(20, 0, 0, 28); x.quadraticCurveTo(-20, 0, 0, -28); x.fill();
+    x.strokeStyle = 'rgba(40,90,30,.45)'; x.lineWidth = 2.2; x.beginPath(); x.moveTo(0, -23); x.lineTo(0, 23); x.stroke(); }),
+  // a chip of rock: an uneven stone with light and dark faces
+  shard: () => paintShape(x => { const P = [[30, 5], [51, 15], [58, 37], [42, 58], [17, 55], [6, 31]], C = [30, 30], tone = [1, 0.86, 0.66, 0.52, 0.62, 0.9];
+    for (let i = 0; i < 6; i++) { const a = P[i], b = P[(i + 1) % 6], v = Math.round(255 * tone[i]); x.fillStyle = `rgb(${v},${v},${v})`; x.beginPath(); x.moveTo(...C); x.lineTo(...a); x.lineTo(...b); x.closePath(); x.fill(); x.strokeStyle = x.fillStyle; x.lineWidth = 1; x.stroke(); }
+    x.strokeStyle = 'rgba(60,40,20,.35)'; x.lineWidth = 2; x.beginPath(); P.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.closePath(); x.stroke(); }),
+  // a little crescent moon with a soft glow
+  moon: () => paintShape(x => { const m = document.createElement('canvas'); m.width = m.height = 64; const y = m.getContext('2d'); y.fillStyle = '#fff'; y.beginPath(); y.arc(31, 33, 20, 0, 7); y.fill();
+    y.globalCompositeOperation = 'destination-out'; y.beginPath(); y.arc(41, 26, 17, 0, 7); y.fill(); x.shadowColor = '#fff'; x.shadowBlur = 9; x.drawImage(m, 0, 0); }),
+  star: () => sparkTexture(), // a four-point twinkle
+};
+const _shape = {};
+/** One of the elements' particle shapes: flame, dot, bubble, bolt, leaf, shard, moon, star (aura.js, attacks.js). */
+export const elementShape = k => _shape[k] ||= SHAPES[k]();
+export const SOLID_SHAPES = new Set(['leaf', 'shard']); // (pictures, not light)
+/** Each element's two particle shapes and colours, as in its aura: the same little flames, bubbles, crackles, leaves,
+ *  rock chips and crescents fly out of its attacks and its defeat (owner: "make sure these carry over into attacks"). */
+export const ELEMENT_FX = {
+  Ember: { main: 'flame', cols: [0xffd23f, 0xff8a1f, 0xff4d1a], extra: 'dot', extraCols: [0xfff6c8], extraSize: 0.45 },
+  Water: { main: 'bubble', cols: [0xbfeaff, 0x7fd0ff, 0xffffff], extra: 'star', extraCols: [0xffffff], extraSize: 0.7, pace: 0.6 },
+  Leaf: { main: 'leaf', cols: [0x9fe85a, 0x5fc94a, 0xd6ff8a], extra: 'dot', extraCols: [0xfff0a0], extraSize: 0.45 },
+  Spark: { main: 'bolt', cols: [0xffffff, 0xfff27a], extra: 'star', extraCols: [0xffffff], extraSize: 0.6, pace: 0.5 },
+  Stone: { main: 'shard', cols: [0xe8c48a, 0xc9a06a, 0xb08a5a], extra: 'star', extraCols: [0xfff8e0], extraSize: 0.8 },
+  Moon: { main: 'star', cols: [0xd9b8ff, 0xa97bff, 0xffffff], extra: 'moon', extraCols: [0xe6d4ff], extraSize: 1.5 },
+};
+// (solid: an ordinary see-through picture, like a leaf, rather than light)
+const PT_FS_SOLID = `uniform sampler2D map; varying vec3 vT; varying float vA; varying float vS;
+  void main(){ vec2 c = gl_PointCoord - .5; float s = sin(vS), k = cos(vS); c = mat2(k, -s, s, k) * c; vec4 t = texture2D(map, c + .5); float a = t.a * vA; if (a < .01) discard; gl_FragColor = vec4(vT * t.rgb * a, a); }`;
 /** A cloud of points drawn in one go. write(i, x, y, z, color, size, alpha, spin) each frame, then done(n). */
-export function pointLayer(scene, map, max = 128) {
-  const u = { map: { value: map }, uH: { value: 400 } }, mat = lightOnly(new THREE.ShaderMaterial({ uniforms: u, vertexShader: PT_VS, fragmentShader: PT_FS, transparent: true, depthWrite: false }));
+export function pointLayer(scene, map, max = 128, { solid = false } = {}) {
+  const u = { map: { value: map }, uH: { value: 400 } }, mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: PT_VS, fragmentShader: solid ? PT_FS_SOLID : PT_FS, transparent: true, depthWrite: false });
+  if (solid) { mat.blending = THREE.CustomBlending; mat.blendSrc = mat.blendSrcAlpha = THREE.OneFactor; mat.blendDst = mat.blendDstAlpha = THREE.OneMinusSrcAlphaFactor; } else lightOnly(mat);
   const geo = new THREE.BufferGeometry(), pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 6; scene.add(pts);
   const sz = new THREE.Vector2(); pts.onBeforeRender = r => { r.getDrawingBufferSize(sz); u.uH.value = sz.y / 2; };
   let A = null; const alloc = n => { A = { p: new Float32Array(n * 3), c: new Float32Array(n * 3), s: new Float32Array(n), a: new Float32Array(n), r: new Float32Array(n), n };
@@ -1298,7 +1414,8 @@ const HOT = new THREE.Color(0xfff2b0), COOL = new THREE.Color(0xb3200a), _c = ne
 /** Little additive stars: bursts outward, or streams inward to a point (the portal's pull); and now embers (rising,
  *  flickering, cooling from yellow through orange to red) and star dust (fine motes twinkling as they drift). */
 export class Sparkles {
-  constructor(scene) { this.scene = scene; this.live = []; this.stars = pointLayer(scene, sparkTexture()); this.glows = pointLayer(scene, emberTexture()); }
+  constructor(scene) { this.scene = scene; this.live = []; this.stars = pointLayer(scene, sparkTexture()); this.glows = pointLayer(scene, emberTexture()); this.shapeLayers = {}; }
+  _lay(k) { return this.shapeLayers[k] ||= pointLayer(this.scene, elementShape(k), 32, { solid: SOLID_SHAPES.has(k) }); }
   _n(count) { return Math.max(1, Math.round(count * fxTier())); }
   burst(at, count, color, size, speed = 0.6, life = 0.7) {
     const col = new THREE.Color(color);
@@ -1318,12 +1435,40 @@ export class Sparkles {
     const col = new THREE.Color(color);
     for (let i = 0, n = this._n(count); i < n; i++) this.live.push({ k: 2, p: at.clone().add(new THREE.Vector3().randomDirection().multiplyScalar(radius * Math.random())), v: new THREE.Vector3().randomDirection().multiplyScalar(0.08), col, size: size * (0.5 + Math.random()), age: 0, life: life * (0.6 + Math.random() * 0.7), seed: Math.random() * 9 });
   }
+  /** An element's own shapes flying out of a point (and, with extra, its second shape): flames, bubbles, crackles,
+   *  leaves, rock chips, crescents (ELEMENT_FX). Each moves its own way: flames and bubbles rise, leaves flutter down,
+   *  rock chips fall and bounce, crackles flicker where they are, stars and crescents drift and twinkle. */
+  shapes(at, count, el, { size = 0.1, speed = 1.5, life = 0.9, extra = true } = {}) {
+    const F = ELEMENT_FX[el] || ELEMENT_FX.Leaf, pace = F.pace || 1;
+    const add = (sh, n, cols, sz, sp, lf) => { for (let i = 0, m = this._n(n); i < m; i++) {
+      const v = new THREE.Vector3().randomDirection().multiplyScalar(sp * (0.35 + Math.random() * 0.65)); v.y = Math.abs(v.y) * 0.8 + sp * 0.2;
+      this.live.push({ k: 3, sh, p: at.clone(), v, col: new THREE.Color(cols[i % cols.length]), size: sz * (0.7 + Math.random() * 0.6), age: 0, life: lf * (0.7 + Math.random() * 0.6), seed: Math.random() * 9, rot: Math.random() * 6.28, rv: (Math.random() - 0.5) * 8 }); } };
+    add(F.main, count, F.cols, size, speed * pace, life);
+    if (extra) add(F.extra, Math.ceil(count * 0.5), F.extraCols, size * F.extraSize, speed * 1.1, life * 0.8);
+  }
+  _moveShape(q, dt, k) { // → [size, alpha, spin], colour in _c
+    const v = q.v, w = q.age * 7 + q.seed; _c.copy(q.col);
+    const go = (drag, fall) => { v.multiplyScalar(Math.max(0, 1 - dt * drag)); v.y -= fall * dt; q.p.addScaledVector(v, dt); };
+    switch (q.sh) {
+      case 'flame': v.x += Math.sin(w) * 0.6 * dt; go(2.5, -1.4); _c.copy(HOT).lerp(q.col, Math.min(1, k * 1.6)).lerp(COOL, Math.max(0, k * 3 - 2)); return [q.size * (1 - 0.35 * k), (1 - k * k) * (0.75 + 0.25 * Math.sin(q.age * 22 + q.seed)), 0.25 * Math.sin(w)];
+      case 'dot': go(2, -0.6); _c.copy(HOT).lerp(q.col, Math.min(1, k * 2)); return [q.size * (1 - 0.5 * k), 1 - k, 0];
+      case 'bubble': v.x += Math.sin(w) * 0.4 * dt; go(3, -0.5); return k > 0.85 ? [q.size * (1 + (k - 0.85) * 4), (1 - k) / 0.15, 0] : [q.size * (0.92 + 0.08 * Math.sin(q.age * 9 + q.seed)), Math.min(1, k * 8) * 0.95, 0];
+      case 'bolt': go(8, 0); if (Math.random() < 0.3) q.rot = Math.random() * 6.28; return [q.size, (Math.random() < 0.75 ? 1 : 0.25) * (1 - k), q.rot];
+      case 'leaf': v.x += Math.sin(w * 0.6) * 1.2 * dt; go(2.2, 0.9); return [q.size, 1 - k * k * k, q.rot + q.age * 5];
+      case 'shard': go(0.6, 6); if (q.p.y < 0.02) { q.p.y = 0.02; v.y = Math.abs(v.y) * 0.3; v.x *= 0.5; v.z *= 0.5; } return [q.size, 1 - Math.max(0, (k - 0.7) / 0.3), q.rot + q.age * q.rv];
+      case 'moon': go(2.5, -0.2); return [q.size, Math.sin(k * Math.PI), 0.3 * Math.sin(w * 0.3)];
+      default: go(2.5, 0); return [q.size, Math.sin(k * Math.PI) * (0.45 + 0.55 * Math.abs(Math.sin(q.age * 9 + q.seed))), q.age * 2]; // a star
+    }
+  }
   update(dt) {
     let ns = 0, ng = 0; this.stars.room(this.live.length); this.glows.room(this.live.length);
+    const nsh = {}; for (const q of this.live) if (q.k === 3) nsh[q.sh] = (nsh[q.sh] || 0) + 1;
+    for (const k in nsh) this._lay(k).room(nsh[k]); for (const k in this.shapeLayers) nsh[k] = 0;
     for (let i = this.live.length - 1; i >= 0; i--) {
       const q = this.live[i]; q.age += dt; const k = q.age / q.life;
       if (k >= 1) { this.live.splice(i, 1); continue; }
-      if (q.k === 1) { // an ember: up on the heat, swirling a little, flickering as it cools
+      if (q.k === 3) { const [s, a, r] = this._moveShape(q, dt, k); this.shapeLayers[q.sh].write(nsh[q.sh]++, q.p.x, q.p.y, q.p.z, _c, s, a, r); }
+      else if (q.k === 1) { // an ember: up on the heat, swirling a little, flickering as it cools
         q.v.x += Math.sin(q.age * 7 + q.seed) * 0.8 * dt; q.v.z += Math.cos(q.age * 6 + q.seed) * 0.8 * dt; q.v.multiplyScalar(1 - dt * 0.6); q.p.addScaledVector(q.v, dt);
         _c.copy(HOT).lerp(q.col, Math.min(1, k * 2)).lerp(COOL, Math.max(0, k * 2 - 1));
         this.glows.write(ng++, q.p.x, q.p.y, q.p.z, _c, q.size * (1 - 0.5 * k), (1 - k) * (0.65 + 0.35 * Math.sin(q.age * 25 + q.seed)), 0);
@@ -1335,7 +1480,7 @@ export class Sparkles {
         q.p.addScaledVector(q.v, dt); this.stars.write(ns++, q.p.x, q.p.y, q.p.z, q.col, q.size * (1 - k * 0.6), 1 - k * k, q.age * 3);
       }
     }
-    this.stars.done(ns); this.glows.done(ng);
+    this.stars.done(ns); this.glows.done(ng); for (const k in this.shapeLayers) this.shapeLayers[k].done(nsh[k]);
   }
 }
 

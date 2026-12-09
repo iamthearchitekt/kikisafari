@@ -142,7 +142,7 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
         if (gentle) { sparkles.burst(pos, 16, 0xffffff, 0.06, 0.6, 0.9); sfx('fizzle', 0.4); hx.warning(); }
         else {
           // (sized for the far side of the arena, about 5 m from the camera)
-          sparkles.burst(pos, 46, col, 0.17, 2.6, 1.2); sparkles.burst(pos, 30, 0xffffff, 0.12, 3.2, 0.9); sparkles.burst(pos, 20, 0xffe27a, 0.1, 1.8, 1.1);
+          sparkles.shapes(pos, 20, k.userData.el, { size: 0.24 * h, speed: 2.4, life: 1.1 }); sparkles.burst(pos, 30, col, 0.17, 2.6, 1.2); // (its element's own shapes too, as in its aura) sparkles.burst(pos, 30, 0xffffff, 0.12, 3.2, 0.9); sparkles.burst(pos, 20, 0xffe27a, 0.1, 1.8, 1.1);
           flashAt(pos, col, 3.4 * h); sfx('burst', 0.55); sfx('climax', 0.35); vibe([40, 30, 90]);
           if (!quick) shake(q('.bstage'), 8, 300);
         }

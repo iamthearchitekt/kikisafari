@@ -218,8 +218,19 @@ export function flower(h, petal) {
   return g;
 }
 /** A glowing mushroom (or a little cluster of them), lit from inside like the Glowcap Kikis. */
+// The glowing mushrooms pulse (owner: "mushrooms pulse", "this is what's making it feel real"): each clump's caps and its
+// halo slowly breathe brighter and dimmer, every clump at its own pace (from where it stands), like something alive.
+const PULSE_T = { value: 0 }, _hp = new THREE.Vector3();
+const pulseAt = (t, x, z) => 0.5 + 0.5 * Math.sin(t * (0.9 + 0.5 * Math.abs(Math.sin(x * 1.3 + z * 0.7))) + x * 1.7 + z * 2.3);
+function pulsing(m) {
+  m.onBeforeCompile = sh => { sh.uniforms.pulseT = PULSE_T;
+    sh.vertexShader = 'varying float vPulse; uniform float pulseT;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 wp = modelMatrix * vec4(transformed, 1.); float sp = .9 + .5 * abs(sin(wp.x * 1.3 + wp.z * .7)); vPulse = .5 + .5 * sin(pulseT * sp + wp.x * 1.7 + wp.z * 2.3); }`);
+    sh.fragmentShader = 'varying float vPulse;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= .45 + .85 * vPulse;'); };
+  m.customProgramCacheKey = () => 'mushPulse'; return m;
+}
 export function mushrooms(h, cap) {
-  const g = new THREE.Group(), stemM = shared('mstem', () => plush({ color: 0xf3e9ff, roughness: 0.6 }, 0.3)), capM = shared('cap' + cap, () => new THREE.MeshStandardMaterial({ color: cap, emissive: cap, emissiveIntensity: 0.85, roughness: 0.35 })), dotM = shared('mdot', () => new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const g = new THREE.Group(), stemM = shared('mstem', () => plush({ color: 0xf3e9ff, roughness: 0.6 }, 0.3)), capM = shared('cap' + cap, () => pulsing(new THREE.MeshStandardMaterial({ color: cap, emissive: cap, emissiveIntensity: 0.85, roughness: 0.35 }))), dotM = shared('mdot', () => new THREE.MeshBasicMaterial({ color: 0xffffff }));
   for (let i = 0; i < 3; i++) {
     const k = [1, 0.62, 0.45][i], m = new THREE.Group(); m.position.set([0, 0.2, -0.16][i] * h * 2, 0, [0, 0.1, 0.12][i] * h * 2); m.rotation.z = [0, -0.2, 0.25][i]; g.add(m);
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(h * k * 0.11, h * k * 0.15, h * k, 10), stemM); stem.position.y = h * k / 2; m.add(stem);
@@ -228,6 +239,8 @@ export function mushrooms(h, cap) {
   }
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: radial([[0, '#ffffffaa'], [1, '#ffffff00']]), color: cap, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
   halo.scale.setScalar(h * 3.2); halo.position.y = h * 0.8; g.add(halo);
+  // (its glow breathes with its cap's: the same pace, from where it stands)
+  halo.onBeforeRender = () => { const now = performance.now() / 1000; PULSE_T.value = now % 3600; halo.getWorldPosition(_hp); halo.material.opacity = 0.55 * (0.45 + 0.85 * pulseAt(now, _hp.x, _hp.z)); };
   return g;
 }
 /** A soft round glow texture (cached by its colour stops). */
