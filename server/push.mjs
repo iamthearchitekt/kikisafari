@@ -7,7 +7,7 @@ const json = (o, status = 200) => new Response(JSON.stringify(o), { status, head
 const MESSAGES = {
   gift: { title: 'You got a gift! 🎁', body: 'A friend sent you a gift in KIKI SAFARI. Open it from Friends.' },
   friend: { title: 'New friend request', body: 'Someone wants to be friends in KIKI SAFARI.' },
-  surge: { title: 'Portal Surge soon! 🌀', body: 'Raid bosses come through the Rune Circles in 10 minutes.' },
+  surge: { title: 'Portal Surge soon! 🌀', body: 'Raid bosses come through the Rune Circles in 5 minutes.' },
 };
 async function vapid(store, webpush) {
   let v = await store.get('vapid', { type: 'json' });
