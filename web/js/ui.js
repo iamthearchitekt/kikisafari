@@ -177,7 +177,7 @@ export function openKiki(app, uid, onChange = () => {}) {
         <div class="action sticker"><div class="what">Power up<span class="cost">${up.ok || k.lvl < maxL ? `${fmt(cost.sprouts)} Sprouts · ${cost.fluff} ${R.fluffName(fam)}` : 'Level up to power it further'}</span></div><button class="pill small" data-up ${up.ok ? '' : 'style="opacity:.55"'}>Power up</button></div>
         ${v.evolvesTo ? `<div class="action sticker"><div class="what">Evolve<span class="cost">${v.cost} ${R.fluffName(fam)} → ${C.variant(v.evolvesTo).name}</span></div><button class="pill small sky" data-ev ${ev.ok ? '' : 'style="opacity:.55"'}>Evolve</button></div>` : ''}
         <div class="action sticker"><div class="what">${p.buddy && p.buddy.uid === k.uid ? 'Your buddy' : 'Buddy'}<span class="cost">${p.buddy && p.buddy.uid === k.uid ? `${fmtKm(p.buddy.km)} of ${fmtKm(R.BUDDY_KM[v.rarity], 0)} to the next Fluff` : `Walks with you and finds a Fluff every ${fmtKm(R.BUDDY_KM[v.rarity], 0)}`}</span></div><button class="pill small cream" data-buddy>${p.buddy && p.buddy.uid === k.uid ? 'Swap' : 'Make buddy'}</button></div>
-        <div class="action sticker"><div class="what">Appraise<span class="cost">Ask Ranger Rue about its hidden stats</span></div><button class="pill small cream" data-ap>Appraise</button></div>
+        <div class="action sticker"><div class="what">Appraise<span class="cost">Ask Nico Sass about its hidden stats</span></div><button class="pill small cream" data-ap>Appraise</button></div>
       </div>
       <div class="blurb sticker">Caught ${day(k.at)}${k.place ? ' near ' + esc(k.place) : ''}.<br>${esc(v.blurb)}</div>
       <div class="row" style="margin-top:12px"><button class="pill small pink" data-home>Send home</button></div>`;
@@ -208,7 +208,7 @@ export function openKiki(app, uid, onChange = () => {}) {
     b('[data-home]').onclick = async () => {
       if (k.fav) { hx.warning(); return toast("Favourites can't be sent home. Tap ☆ to unfavourite it first."); }
       if (k.keeping) { hx.warning(); return toast('This Kiki is keeping a Rune Circle. Call it home from the circle first.'); }
-      if (!await confirm(`Send ${esc(kikiName(k))} home to Ranger Rue? You'll get 1 ${R.fluffName(fam)}.`, 'Send home')) return;
+      if (!await confirm(`Send ${esc(kikiName(k))} home to Nico Sass? You'll get 1 ${R.fluffName(fam)}.`, 'Send home')) return;
       if (p.buddy && p.buddy.uid === k.uid) R.setBuddy(p, null);
       R.sendHome(p, k.uid); app.save(); sfx('pickup', 0.4); toast(`Bye bye, ${kikiName(k)}! +1 ${R.fluffName(fam)}`); close();
     };
@@ -225,7 +225,7 @@ function rename(app, k, done) {
 
 function appraisePanel(k) {
   const a = R.appraise(k), says = a.perfect ? 'A perfect Kiki! Look after this one.' : ['It has a lot of heart!', 'A good, solid Kiki.', 'A really strong Kiki.', 'Wow! This one is amazing!'][a.stars];
-  const p = panel(`<img src="${portrait('explorer:4:3', 256)}" alt="" style="width:110px"><p style="font-size:19px;margin-top:0"><b style="color:#3fae2a">Ranger Rue</b><br>${says}</p>
+  const p = panel(`<img src="${portrait('explorer:4:0', 256)}" alt="" style="width:110px"><p style="font-size:19px;margin-top:0"><b style="color:#3fae2a">Nico Sass</b><br>${says}</p>
     <div class="stars">${'★'.repeat(a.stars)}${'☆'.repeat(3 - a.stars)}${a.perfect ? ' 👑' : ''}</div>
     ${R.STATS.map((n, i) => `<div class="statbar"><span>${n}</span><div><i style="width:${k.iv[i] / 15 * 100}%;${k.iv[i] === 15 ? 'background:#ff5d8f' : ''}"></i></div></div>`).join('')}
     <div class="stack"><button class="pill small" data-ok>Thanks!</button></div>`);
@@ -525,8 +525,8 @@ export function stopPanel(app, t) {
     p.stops[t.id] = now2; p.visited[t.id] = 1; p.stats.stops++;
     const egg = Math.random() < 0.3 ? R.newEgg(p) : null, task = R.giveTask(p, t.id, now2);
     if (Math.random() < 0.25) { const g = R.addItems(p, { gift: 1 }); if (g.gift) got.gift = (got.gift || 0) + 1; }
-    if (egg) lines.push(`A ${egg.km} km egg! Put it in a nest from the menu.`);
-    if (task) lines.push(`New task from Ranger Rue: ${task.text}`);
+    if (egg) lines.push(`A ${R.eggWalk(egg.km)} km egg! Put it in a nest from the menu.`);
+    if (task) lines.push(`New task from Nico Sass: ${task.text}`);
     const ups = R.giveXp(p, xp); app.save(); app.refreshHud(); // (saved straight away, even if the screen is closed mid-spin)
     s.q('.hint-line').textContent = '';
     // the long spin, the ultraviolet vortex winding up and the climax (stopfx.js); the loot bursts out at the peak
@@ -625,11 +625,11 @@ export function openSettings(app, { fromTitle = false } = {}) {
   });
 }
 
-// ---------- the guide (Ranger Rue) for the tutorial and tips ----------
+// ---------- the guide (Nico Sass) for the tutorial and tips ----------
 export function guide(text, buttons = [['ok', 'Next']], { light = false } = {}) {
   return new Promise(res => {
     const el = document.createElement('div'); el.className = 'guide' + (light ? ' light' : '');
-    el.innerHTML = `<img class="who" src="${portrait('explorer-full:4:3', 384)}" alt=""><div class="bubble sticker"><b class="name">Ranger Rue</b>${text}<div class="row">${buttons.map(([k, l], i) => `<button class="pill small${i ? ' cream' : ''}" data-g="${k}">${l}</button>`).join('')}</div></div>`;
+    el.innerHTML = `<img class="who" src="${portrait('explorer-full:4:0', 384)}" alt=""><div class="bubble sticker"><b class="name">Nico Sass</b>${text}<div class="row">${buttons.map(([k, l], i) => `<button class="pill small${i ? ' cream' : ''}" data-g="${k}">${l}</button>`).join('')}</div></div>`;
     $('overlay').appendChild(el); sfx('button', 0.25);
     el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { sfx('button', 0.35); hx.light(); el.remove(); res(b.dataset.g); });
     guide.current = el;

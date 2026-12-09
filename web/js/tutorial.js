@@ -1,5 +1,5 @@
-// The first-time tutorial (Phase 1): Ranger Rue says hello, you make your explorer, three starter Kikis appear around
-// you on the map, you catch one (it can't escape), and Rue points you at supply stops. Saves made before Phase 1 skip
+// The first-time tutorial (Phase 1): Nico Sass says hello, you make your explorer, three starter Kikis appear around
+// you on the map, you catch one (it can't escape), and Nico points you at supply stops. Saves made before Phase 1 skip
 // the starter and just set up an explorer.
 import * as C from './core.js';
 import { guide, outfitPicker } from './ui.js';
@@ -32,7 +32,7 @@ export async function runTutorial(app) {
       return;
     }
     if (p.tutorial === 'start') {
-      await guide("Welcome to <b>KIKI SAFARI</b>! I'm Ranger Rue. Kikis are hiding all over the real world: in parks, by the water, right down your street.", [['ok', 'Next']]);
+      await guide("Welcome to <b>KIKI SAFARI</b>! I'm Nico Sass. Kikis are hiding all over the real world: in parks, by the water, right down your street.", [['ok', 'Next']]);
       await guide("Walk around and they'll pop up on your map. Tap one to catch it with a Rune Stone. But first, tell me about you!", [['ok', "Let's go"]]);
       await new Promise(res => outfitPicker(app, { first: true, onDone: res }));
       p.tutorial = 'starter'; app.save();

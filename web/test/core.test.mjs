@@ -249,7 +249,9 @@ test('eggs: from stops, warm in a nest, hatch by walking, extra nests wear out',
   const e2 = p.eggs.find(e => e.km === 2) || p.eggs[0];
   assert.ok(R.incubate(p, e2.id, 'warm')); assert.ok(!R.incubate(p, p.eggs.find(e => e !== e2).id, 'warm'));
   p.nests.push({ id: 'cozy', uses: 1, egg: null }); const e5 = p.eggs.find(e => e !== e2); R.incubate(p, e5.id, 'cozy');
-  assert.equal(R.walkEggs(p, e2.km - 0.5).length, e2.km - 0.5 >= e5.km ? 1 : 0);
+  // (an egg hatches after half its type's distance: eggWalk, owner)
+  const w2 = R.eggWalk(e2.km); assert.equal(R.eggWalk(2), 1); assert.equal(R.eggWalk(10), 5);
+  assert.equal(R.walkEggs(p, w2 - 0.25).length, w2 - 0.25 >= R.eggWalk(e5.km) ? 1 : 0);
   const hatched = R.walkEggs(p, 20); assert.ok(hatched.some(e => e.id === e2.id) && hatched.some(e => e.id === e5.id));
   assert.equal(p.nests.length, 1); assert.equal(p.nests[0].egg, null);
   const k = R.hatchKiki(e2, 30, r); assert.ok(k.lvl === 20 && k.iv.every(x => x >= 10));

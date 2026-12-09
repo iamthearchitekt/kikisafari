@@ -56,7 +56,7 @@ export function openEvents(app) {
 export function did(app, ev) {
   const p = app.progress, done = R.track(p, ev);
   for (const t of done) { toast(t.story ? `Story step done: ${t.text}!` : `Task done: ${t.text}! Claim it in Tasks.`, 3000); hx.success(); }
-  if (R.chapterReady(p) && done.some(t => t.story)) toast('Story chapter complete! Open Tasks to hear from Ranger Rue.', 3200);
+  if (R.chapterReady(p) && done.some(t => t.story)) toast('Story chapter complete! Open Tasks to hear from Nico Sass.', 3200);
   for (const { m, tier, coins } of R.newMedals(p)) medalPop(m, tier, coins);
   app.save();
   if (app.refreshBadges) app.refreshBadges();
@@ -87,8 +87,8 @@ export function openEggs(app) {
     const nested = new Set(p.nests.map(n => n.egg).filter(x => x != null));
     s.q('.sheet-body').innerHTML = `<p class="sticker" style="padding:6px 12px;margin:0 0 10px;text-align:center;font-weight:500">Put an egg in a nest and walk. Distance only counts while the game is open.</p>
       <div class="cards" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px">${p.nests.map(n => { const e = n.egg != null && p.eggs.find(x => x.id === n.egg);
-        return `<div class="card sticker nest"><div class="no">${n.uses < 0 ? 'Warm Nest ∞' : `Cozy Nest · ${n.uses} left`}</div>${e ? img('egg:' + e.km, '', 160) + `<div class="eggbar"><i style="width:${e.walked / e.km * 100}%;background:${EGG_COLORS[e.km][0]}"></i></div><div class="pw">${e.walked.toFixed(1)} / ${e.km} km</div>` : '<div class="empty-nest">empty</div>'}</div>`; }).join('')}</div>
-      <div class="cards">${p.eggs.length ? p.eggs.map(e => `<div class="card sticker" data-egg="${e.id}">${img('egg:' + e.km, '', 160)}<div class="nm">${e.km} km</div><div class="pw">${nested.has(e.id) ? 'warming…' : 'tap to warm'}</div></div>`).join('')
+        return `<div class="card sticker nest"><div class="no">${n.uses < 0 ? 'Warm Nest ∞' : `Cozy Nest · ${n.uses} left`}</div>${e ? img('egg:' + e.km, '', 160) + `<div class="eggbar"><i style="width:${e.walked / R.eggWalk(e.km) * 100}%;background:${EGG_COLORS[e.km][0]}"></i></div><div class="pw">${e.walked.toFixed(1)} / ${R.eggWalk(e.km)} km</div>` : '<div class="empty-nest">empty</div>'}</div>`; }).join('')}</div>
+      <div class="cards">${p.eggs.length ? p.eggs.map(e => `<div class="card sticker" data-egg="${e.id}">${img('egg:' + e.km, '', 160)}<div class="nm">${R.eggWalk(e.km)} km</div><div class="pw">${nested.has(e.id) ? 'warming…' : 'tap to warm'}</div></div>`).join('')
         : '<div class="empty sticker" style="grid-column:1/-1">No eggs yet. Supply stops sometimes give you one.</div>'}</div>`;
     s.root.querySelectorAll('[data-egg]').forEach(c => c.onclick = () => {
       const id = +c.dataset.egg; if (nested.has(id)) return toast('This egg is already warming in a nest.');
@@ -111,7 +111,7 @@ async function runHatches(app) {
 export function hatchShow(app, egg) {
   return new Promise(res => {
     const p = app.progress, L = R.levelOf(p.xp), rec = R.hatchKiki(egg, L, C.sysRng), v = C.variant(egg.sp), first = !p.caught[egg.sp];
-    const k = R.addKiki(p, rec, now(), 'Hatched from a ' + egg.km + ' km egg'); p.stats.hatched++;
+    const k = R.addKiki(p, rec, now(), 'Hatched from a ' + R.eggWalk(egg.km) + ' km egg'); p.stats.hatched++;
     const rw = R.EGG_REWARD[egg.km]; p.sprouts += rw.sprouts; p.fluff[R.familyOf(egg.sp)] = (p.fluff[R.familyOf(egg.sp)] || 0) + rw.fluff;
     const ups = R.giveXp(p, rw.xp + (first ? R.XP.newSpecies : 0)); app.save();
     const el = document.createElement('div'); el.className = 'celebrate hatch';
@@ -195,7 +195,7 @@ export function openTasks(app) {
     s.q('.sheet-body').innerHTML = `
       <h3 class="sub">Ranger's tasks <span class="d">(${p.tasks.length}/${R.TASK_MAX})</span></h3>
       ${p.tasks.length ? p.tasks.map(t => `<div class="list-row sticker task"><div class="grow"><div class="t">${esc(t.text)}</div><div class="d">Reward: ${esc(rewardText(t.reward))}</div><div class="eggbar"><i style="width:${t.got / t.n * 100}%"></i></div></div>${t.got >= t.n ? `<button class="pill small" data-claim="${t.id}">Claim</button>` : `<span class="n" style="font-size:18px">${+t.got.toFixed(1)}/${t.n}</span>`}</div>`).join('')
-        : '<p class="empty sticker">Spin supply stops to get tasks from Ranger Rue (one per stop each day).</p>'}
+        : '<p class="empty sticker">Spin supply stops to get tasks from Nico Sass (one per stop each day).</p>'}
       <h3 class="sub">Stamp card</h3>
       <div class="sticker" style="padding:8px;text-align:center"><div class="streak">${[1, 2, 3, 4, 5, 6, 7].map(i => `<i class="${i <= p.stamps.n ? 'on' : ''}${i === 7 ? ' seven' : ''}"></i>`).join('')}</div><span class="d">Finish a task on 7 different days to fill the card and meet a rare Kiki.</span></div>
       <h3 class="sub">Story</h3>

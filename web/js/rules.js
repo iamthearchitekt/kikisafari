@@ -259,6 +259,9 @@ export const isSparkle = (spawnId, odds = SPARKLE_ODDS) => hash(spawnId, 'sparkl
 
 // ---------- eggs and nests ----------
 export const EGG_MAX = 9, EGG_KM = [2, 5, 10];
+// How far an egg needs walking: half its type's distance (owner: "halve the eggs' walking distances"). An egg keeps its type
+// (2, 5 or 10: its colours, what hatches and the rewards); it now hatches after 1, 2.5 or 5 km, and is called that.
+export const eggWalk = km => km / 2;
 export const eggPool = km => VARIANTS.filter(v => v.egg === km);
 export const EGG_REWARD = { 2: { xp: 500, sprouts: 800, fluff: 5 }, 5: { xp: 1000, sprouts: 1600, fluff: 10 }, 10: { xp: 2000, sprouts: 3200, fluff: 16 } };
 /** An egg from a supply stop: mostly 2 km, sometimes 5 km, rarely 10 km. What's inside is decided now. */
@@ -279,8 +282,8 @@ export function walkEggs(p, km) {
   for (const n of [...p.nests]) {
     if (n.egg == null) continue;
     const e = p.eggs.find(x => x.id === n.egg); if (!e) { n.egg = null; continue; }
-    e.walked = Math.min(e.km, e.walked + km);
-    if (e.walked >= e.km) {
+    const need = eggWalk(e.km); e.walked = Math.min(need, e.walked + km);
+    if (e.walked >= need) {
       ready.push(e); p.eggs = p.eggs.filter(x => x !== e); n.egg = null;
       if (n.uses > 0 && --n.uses === 0) p.nests = p.nests.filter(x => x !== n);
     }

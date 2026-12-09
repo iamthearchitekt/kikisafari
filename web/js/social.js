@@ -196,7 +196,7 @@ async function leagueBattle(app, id, after) {
   if (!opp) { // nobody else in this league yet: a practice team around your level
     const lvl = Math.round(team.reduce((a, k) => a + k.lvl, 0) / team.length), pool = C.VARIANTS.filter(v => v.weight > 0 && v.rarity !== 'Legendary'), cap = LEAGUES.find(l => l[0] === id)[2];
     const bots = []; for (let i = 0; i < 3; i++) { let k; for (let tries = 0; tries < 20; tries++) { k = R.rollKiki(pool[Math.floor(Math.random() * pool.length)].id, lvl); if (R.power(k) <= cap) break; } bots.push(k); }
-    opp = { name: 'Ranger Rue', team: bots };
+    opp = { name: 'Nico Sass', team: bots };
   }
   const { runBattle } = await import('./battle.js');
   await guide(app, `<b>${esc(opp.name)}</b>${opp.rating ? ` (rating ${opp.rating})` : ''} accepts your challenge!`);

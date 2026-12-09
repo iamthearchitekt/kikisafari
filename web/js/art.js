@@ -1365,13 +1365,15 @@ const OLD_SKIN = [0, 2, 3, 5, 6];
 const OLD_HAIR_TO_STYLE = [0, 2, 2, 2, 3, 4, 1, 7, 5, 6, 5, 7];
 // round-1 3D hairstyles (Short, Spiky, Long, Space buns, Curly, Locs, Undercut, Bald) → HAIRDOS; old shades → SHADES
 const STYLE_TO_HAIRDO = [2, 3, 6, 8, 9, 10, 4, 0], OLD_SHADES = [0, 3, 5, 2, 4];
-// Quick looks (old saves' outfits 0 to 3 become the first four; Ranger Rue is the guide).
+// Quick looks (old saves' outfits 0 to 3 become the first four; Nico Sass is the guide).
 export const OUTFITS = [
   ['Wook', { sex: 0, shirt: 0, legs: 0, hairdo: 10, body: 2, style: 5, hair: 8, beard: 2, hairC: 0x6e4426, hat: 1, hatC: 0x3fae2a, top: 0xff5d8f, topPat: 1, bottom: 0xc79a5b, botPat: 5, pants: 1, shoes: 0x6b4a2a, pack: 0x2b3a8f, bag: 1, glasses: 3, glassC: 0x6b3f22, lens: 1, eyes: 0x5a3218, kandi: 1, totem: 1 }],
   ['Raver', { sex: 1, shirt: 0, legs: 2, hairdo: 14, body: 0, style: 3, hair: 4, hairC: 0xff7ab8, hat: 0, hatC: 0xffcf2e, top: 0xffffff, topPat: 2, bottom: 0x1f1f2e, botPat: 4, pants: 0, shoes: 0xffffff, pack: 0xc77dff, bag: 2, glasses: 5, glassC: 0xf4f1ea, lens: 4, eyes: 0x2f7fe0, kandi: 1, gloves: 1 }],
   ['Bass Head', { sex: 0, shirt: 1, legs: 0, hairdo: 4, body: 1, style: 6, hair: 9, hairC: 0x48a8ff, hat: 0, hatC: 0x1f1f2e, top: 0x8c4dff, topPat: 3, bottom: 0x1f1f2e, botPat: 0, pants: 1, shoes: 0x1f1f2e, pack: 0x1f1f2e, bag: 2, glasses: 4, glassC: 0x1d1d22, lens: 3, eyes: 0x7a3ad6, gloves: 1 }],
   ['Flower Child', { sex: 1, shirt: 1, legs: 0, hairdo: 12, body: 2, style: 2, hair: 2, hairC: 0xf2cf6b, hat: 5, hatC: 0xff5d8f, top: 0xfff2c4, topPat: 7, bottom: 0x36b6ff, botPat: 0, pants: 1, shoes: 0xc79a5b, pack: 0xff8a00, bag: 3, glasses: 3, glassC: 0xc9a24a, lens: 5, eyes: 0x2f8f3a, kandi: 1 }],
-  ['Ranger Rue', { sex: 1, shirt: 1, legs: 0, hairdo: 7, body: 1, style: 2, hair: 2, hairC: 0x9b3d22, hat: 7, hatC: 0x7a5a2a, top: 0xffcf2e, bottom: 0x2f6b3a, shoes: 0x3a2a1a, pack: 0x3fae2a, bag: 0, eyes: 0x2f8f3a, kandi: 1 }],
+  // Nico Sass, the guide (owner: "rename Ranger Rue to Nico Sass, pale skinned with black hair and a black punky outfit",
+  // "black ponytail please"): a black ponytail, a black tee, a black skirt, black boots
+  ['Nico Sass', { sex: 1, shirt: 0, legs: 2, hairdo: 7, body: 1, style: 2, hair: 2, hairC: 0x141117, hat: 0, hatC: 0x1f1f2e, top: 0x1f1f2e, bottom: 0x1f1f2e, shoes: 0x1f1f2e, shoeC: 0x1f1f2e, boots: 1, pack: 0x1f1f2e, bag: 3, eyes: 0x55606e }],
 ];
 export const LOOK_KEYS = ['skin', 'hair', 'hat', 'hairC', 'hatC', 'top', 'bottom', 'shoes', 'pack', 'eyes', 'topPat', 'botPat', 'pants', 'glasses', 'glassC', 'bag', 'kandi', 'gloves', 'totem', 'beard', 'body', 'style', 'sex', 'shirt', 'legs', 'hairdo', 'lens', 'boots', 'shoeC'];
 const LIMITS = { boots: 2, body: 3, style: 8, sex: 2, shirt: 2, legs: 3, hairdo: HAIRDOS.length, lens: LENSES.length, beard: BEARDS.length, skin: SKINS.length, hair: HAIR_STYLES.length, hat: HATS.length, glasses: SHADES.length, bag: BAGS.length, topPat: PATTERNS.length, botPat: PATTERNS.length, pants: LEGS.length, kandi: 2, gloves: 2, totem: 2 };
