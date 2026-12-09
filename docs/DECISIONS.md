@@ -1032,3 +1032,9 @@ so push so I can test"), in attacks.js:
 - Next (step 2): each of the 26 families its own named pair of moves and its own look.
 Also: the buzz when an attack lands and the sound when you lose a battle had been lost (swallowed by a comment when the
 attack sound changed); they're back.
+
+## 58. Your buddy beside you: pictures, not a live scene (owner)
+
+Owner: "explorer page not showing me and my guy", "I'm not even seeing my guy": the live 3D scene of you and your buddy
+(section 56) showed nothing on the owner's phone, though it worked in testing. The explorer page now shows your
+explorer's picture (as it always did) with your buddy's picture at your side, gently bobbing.

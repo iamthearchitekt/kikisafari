@@ -63,37 +63,6 @@ export function liveStage(container, build) {
   LS.stop = stop;
   return { stop, scene, cam, api };
 }
-/** You and your buddy Kiki standing together, live (owner: "when you have a buddy Kiki, show them next to you when you
- *  click on your guy in the menu, like Pokemon GO does"): your explorer, and the buddy at your side, a little in front,
- *  bobbing and fidgeting as Kikis do. Drag to turn you both. */
-function buddyStage(container, look, buddy) {
-  return liveStage(container, (scene, cam, r) => {
-    const group = new THREE.Group(); scene.add(group); let me = null, k = null, motion = null, spin = 0.15, vel = 0, drag = null;
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 40), new THREE.ShadowMaterial({ opacity: 0.22 })); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.001; floor.receiveShadow = true; scene.add(floor);
-    const frame = () => {
-      // you, then your buddy at about 45% of your height, at your right and a little in front, turned half to the camera
-      const H = new THREE.Box3().setFromObject(me).getSize(new THREE.Vector3()).y || 1;
-      if (k) group.remove(k);
-      k = makeKiki(buddy.sp, H * 0.4, !!buddy.sparkle); motion = new KikiMotion(k, reducedMotion); group.add(k);
-      k.position.set(H * 0.42, 0, H * 0.14); k.rotation.y = -0.35;
-      const top = H * 1.02, mid = top * 0.5, dist = (top + H * 0.25) / 2 / Math.tan(cam.fov * Math.PI / 360) * 1.05;
-      group.position.x = -H * 0.18; cam.position.set(0, mid + H * 0.06, dist); cam.lookAt(0, mid, 0);
-      if (!lit) { lit = true; kikiLights(scene, r, Math.max(1.3, top * 0.8), new THREE.Vector3(0, mid, 0)); } // (once)
-    };
-    let lit = false;
-    const place = () => { if (me) group.remove(me); me = makeExplorer(look); me.rotation.y = 0.12; group.add(me); frame(); };
-    place();
-    // (the real 3D explorer once it has loaded: the simple one until then)
-    if (!me.userData.is3D) preloadExplorer(lookOf({ look })).then(() => container.isConnected && place()).catch(() => {});
-    container.onpointerdown = e => { drag = e.clientX; container.setPointerCapture && container.setPointerCapture(e.pointerId); };
-    container.onpointermove = e => { if (drag == null) return; vel = (e.clientX - drag) * 0.012; spin += vel; drag = e.clientX; };
-    container.onpointerup = () => { drag = null; };
-    return { update(dt) {
-      if (drag == null) { vel *= 0.92; spin += vel; spin += (0.15 - spin) * dt * 0.6 * (Math.abs(vel) < 0.01 ? 1 : 0); } group.rotation.y = spin;
-      if (me && me.userData.update) me.userData.update(dt, 0); if (motion) motion.update(dt);
-    } };
-  });
-}
 /** A Kiki on a little stand that you can spin with a finger. */
 function kikiStage(container, sp, sparkle = false) {
   return liveStage(container, (scene, cam, r) => {
@@ -414,7 +383,7 @@ export function openExplorer(app) {
   const dots = kind => { const n = R.streakNow(p, kind, t); return `<div class="streak">${[1, 2, 3, 4, 5, 6, 7].map(i => `<i class="${i <= n ? 'on' : ''}${i === 7 ? ' seven' : ''}"></i>`).join('')}</div>`; };
   const s = screen(`<div class="sheet-head"><button class="pill small cream" data-x>Back</button><h2>${esc(p.explorer.name || 'Explorer')}</h2></div>
     <div class="sheet-body" style="text-align:center">
-      ${buddy ? '<div class="buddy-stage" aria-label="You and your buddy"></div>' : img(`explorer-full:${encodeLook(lookOf(p.explorer))}`, 'big-explorer', 512)}
+      ${buddy ? `<div class="me-buddy">${img(`explorer-full:${encodeLook(lookOf(p.explorer))}`, 'big-explorer', 512)}${img(kp(buddy), 'buddy-kiki', 256)}</div>` : img(`explorer-full:${encodeLook(lookOf(p.explorer))}`, 'big-explorer', 512)}
       <div class="row"><button class="pill small sky" data-look>Change look</button><button class="pill small" data-medals>Medals</button></div>
       ${p.buddy && p.kikis.find(k => k.uid === p.buddy.uid) ? (() => { const b = p.kikis.find(k => k.uid === p.buddy.uid); return `<div class="list-row sticker" style="margin-top:12px">${img(kp(b), '', 128)}<div class="grow"><div class="t">Buddy: ${esc(kikiName(b))}</div><div class="d">${fmtKm(p.buddy.km)} of ${fmtKm(R.BUDDY_KM[C.variant(b.sp).rarity], R.BUDDY_KM[C.variant(b.sp).rarity] % 1 ? 1 : 0)} to the next ${R.fluffName(R.familyOf(b.sp))}</div></div></div>`; })() : ''}
       ${p.faction ? `<div class="sticker" style="padding:6px 12px;margin-top:12px;border-color:${R.FACTIONS[p.faction].color}"><b style="color:${R.FACTIONS[p.faction].color};font-family:Lilita One;font-size:20px">${R.FACTIONS[p.faction].name}</b></div>` : ''}
@@ -426,9 +395,8 @@ export function openExplorer(app) {
       <div class="stats3"><div class="sticker"><b>${fmtKm(p.stats.km).split(' ')[0]}</b><span>${fmtKm(0).split(' ')[1]} walked</span></div><div class="sticker"><b>${p.stats.excellent}</b><span>Excellent throws</span></div><div class="sticker"><b>${p.stats.evolved}</b><span>Evolved</span></div></div>
       <div class="sticker" style="padding:8px">First catch of the day${dots('catch')}First stop of the day${dots('stop')}<span style="font-size:13px;color:#4d5aa6">Day 7 in a row gives a big bonus.</span></div>
     </div>`);
-  const st = buddy ? buddyStage(s.q('.buddy-stage'), lookOf(p.explorer), buddy) : null;
-  s.q('[data-x]').onclick = () => { sfx('button', 0.3); if (st) st.stop(); s.close(); };
-  s.q('[data-look]').onclick = () => { if (st) st.stop(); s.close(); outfitPicker(app, { onDone: () => openExplorer(app) }); };
+  s.q('[data-x]').onclick = () => { sfx('button', 0.3); s.close(); };
+  s.q('[data-look]').onclick = () => { s.close(); outfitPicker(app, { onDone: () => openExplorer(app) }); };
   s.q('[data-medals]').onclick = () => { sfx('button', 0.3); app.open('medals'); };
 }
 /** Pick your look (and name, the first time). Owner: "customize hair, facial hair, clothes colour, a few clothing
