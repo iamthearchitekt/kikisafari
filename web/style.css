@@ -290,8 +290,10 @@ body:has(#enc-hud:not([hidden])) #toasts { bottom: auto; top: calc(var(--sat) + 
    like Pokemon GO does"): your explorer's picture, and your buddy's at your side, gently bobbing. (Pictures, not a live
    3D scene: that showed nothing at all on the owner's phone, "I'm not even seeing my guy".) */
 .me-buddy { display: flex; justify-content: center; align-items: flex-end; }
-.me-buddy .big-explorer { width: min(58vw, 250px); margin: 0; }
-.me-buddy .buddy-kiki { width: min(30vw, 130px); margin: 0 0 1% -8vw; animation: buddyBob 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
+/* (the buddy half as big again, a little behind you: owner, "buddy Kikis have to appear 50% larger next to their players",
+   "stagger them a little behind the player avatar") */
+.me-buddy .big-explorer { width: min(58vw, 250px); margin: 0; position: relative; z-index: 1; }
+.me-buddy .buddy-kiki { width: min(45vw, 195px); margin: 0 0 6% -17vw; position: relative; z-index: 0; animation: buddyBob 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
 @keyframes buddyBob { 50% { transform: translateY(-5%) scale(1.02, .98); } }
 @media (prefers-reduced-motion: reduce) { .me-buddy .buddy-kiki { animation: none; } }
 /* level up, evolve, stop */
