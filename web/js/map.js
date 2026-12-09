@@ -1,6 +1,6 @@
 // The street map: your real streets from OpenStreetMap in the sticker style (ported from the Unity project's
 // StreetMapGeometry), with you, the Kikis, supply stops and Rune Circles. Drag to turn, pinch or scroll to zoom,
-// tap anything within 40 m. Map data © OpenStreetMap contributors.
+// tap anything within reach (core.js ACTION, 52 m). Map data © OpenStreetMap contributors.
 import * as THREE from '../vendor/three.module.min.js';
 import * as C from './core.js';
 import { roadHalf, insideShape } from './osm.js';

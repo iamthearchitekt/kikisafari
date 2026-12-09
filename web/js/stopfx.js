@@ -54,12 +54,15 @@ export function stopClimax(root, disc, { dir = 1, reduced = false, onClimax = ()
   return new Promise(resolve => {
     const T = reduced ? 1.6 : 3.6, AFTER = reduced ? 0.8 : 1.6; // spin time, afterglow
     const fx = makeFx(root);
+    // (the same purple behind the screen while it spins: the screen shakes, and its edges used to show the map underneath;
+    // owner: "the spin of the shop rune causes the edges to show a screen beneath when it vibrates", "I liked the animation")
+    const back = document.createElement('div'); back.className = 'stop-backdrop'; root.parentNode.insertBefore(back, root);
     disc.style.transition = 'none'; root.classList.add('charging');
     let t = 0, last = performance.now(), angle = 0, lastNotch = 0, lastTick = 0, climaxed = false, rumble = false, spinFx = 0, kicked = false;
     // a snappy launch (owner: "the rune spin has to be a little more energetic"): a flash and a jolt as it takes off
     sfx('rise', 0.5); sfx('throw', 0.45, 1.3); vibe([30, 24, 40]); disc.classList.remove('burst'); void disc.offsetWidth; disc.classList.add('burst'); if (!reduced) shake(root, 7, 320);
     const frame = now => {
-      if (!root.isConnected) { fx && fx.dispose(); return resolve(); } // the screen was closed
+      if (!root.isConnected) { fx && fx.dispose(); back.remove(); return resolve(); } // the screen was closed
       const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
       // speed (turns a second): it whips up to full speed in a blink, roars round, then winds down to a stop
       const k = Math.min(1, t / T), top = 5.4 + 0.35 * Math.sin(t * 23); // (a little flutter at full tilt)
@@ -84,7 +87,7 @@ export function stopClimax(root, disc, { dir = 1, reduced = false, onClimax = ()
       }
       if (fx) fx.draw(t, Math.min(1, 0.25 + Math.pow(k, 0.9) * 0.85), climaxed ? t - T : -1, spinFx, t < T + AFTER * 0.4 ? 1 : Math.max(0, 1 - (t - T - AFTER * 0.4) / (AFTER * 0.6)), disc);
       if (t < T + AFTER) requestAnimationFrame(frame);
-      else { fx && fx.dispose(); resolve(); }
+      else { fx && fx.dispose(); back.remove(); resolve(); }
     };
     requestAnimationFrame(frame);
   });

@@ -75,6 +75,26 @@ setTimeout(() => { $('title-bg').querySelector('img').src = cosmicCanvas(768).to
 // One Settings button on the title screen (sound, music, motion and the rest live in Settings).
 app.refreshTitle = () => {};
 app.setSound = on => setSound(on);
+// A tip of the day on the title screen (owner: "let's add a daily tip to the home screen that rotates, with the watch your
+// surroundings warning as just one of the tips"): a new one each day, the same for everyone that day.
+const TIPS = [
+  'Heads up! Watch your surroundings while you play.',
+  'Flick the stone as the ring shrinks small for a Great or Excellent throw.',
+  'Circle the stone with your finger before you flick it for a spin bonus.',
+  'A Honey Leaf makes a Kiki easier to catch on your next throw.',
+  'Feed a Kiki a Sun Seed and catch it for double Fluff.',
+  'Spin a supply stop every day to keep your streak going.',
+  'Walk with a buddy Kiki and it finds Fluff for you along the way.',
+  'Eggs hatch as you walk. Keep a nest busy!',
+  'Moon and Star Stones catch Kikis more easily than Rune Stones.',
+  'Rustling leaves on the map mean a Kiki is hiding there. Walk closer to see it.',
+  'Different places have different Kikis: try a park, the water or the woods.',
+  'Some Kikis only come out at night.',
+  'In battle, Water beats Ember, Ember beats Leaf and Leaf beats Water.',
+  'Swipe sideways in a battle to dodge a big attack.',
+  'Do the Spiral Rite at a Rune Circle once a day for Sprouts.',
+];
+{ const d = new Date(), day = Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5); $('title-tip').textContent = TIPS[day % TIPS.length]; }
 $('title-settings').onclick = () => { unlockAudio(); sfx('button', 0.35); hx.light(); openSettings(app, { fromTitle: true }); };
 // Music. Browsers (iPhone Safari above all) won't play any sound until the player touches the screen, so the music
 // for the current screen is queued now and starts with the very first touch anywhere. iPhone also pauses the game's

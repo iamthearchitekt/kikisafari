@@ -436,6 +436,7 @@ body:has(.battle) .pop { top: auto; bottom: calc(var(--sab) + 150px); font-size:
 
 /* ---------- the supply stop: a rune medallion under a night sky (owner: "cooler and more mystical") ---------- */
 .screen-sheet.stop-screen { background: radial-gradient(120% 70% at 50% 34%, #5a2fb3 0%, #2c1673 38%, #140a3a 72%, #0b0624 100%); color: #f3ecff; }
+.stop-backdrop { position: absolute; inset: 0; background: radial-gradient(120% 70% at 50% 34%, #5a2fb3 0%, #2c1673 38%, #140a3a 72%, #0b0624 100%); } /* (behind the stop screen while it shakes: stopfx.js) */
 .stop-screen .sky { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .stop-screen .sky::before { content: ''; position: absolute; left: 50%; top: 34%; width: 150vmin; height: 150vmin; transform: translate(-50%, -50%); background: conic-gradient(from 0deg, transparent 0 8%, rgba(255,120,220,.10) 12%, transparent 20% 40%, rgba(90,220,255,.10) 46%, transparent 55% 72%, rgba(255,214,90,.08) 78%, transparent 86%); border-radius: 50%; filter: blur(18px); animation: stopTurn 40s linear infinite; }
 .stop-screen .sky i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; box-shadow: 0 0 6px 2px rgba(200,170,255,.7); opacity: .2; animation: twinkle 3.2s ease-in-out var(--d) infinite; }

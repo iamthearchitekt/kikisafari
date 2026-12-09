@@ -247,7 +247,10 @@ export const progressApi = {
 };
 
 // ---------- the live world ----------
-export const KIKI_CELL = 55, SPAWN_CHANCE = 0.6, VISIT_EVERY = 300, STOP_CELL = 250, NEARBY = 200, VISIBLE = 70, ACTION = 40, CIRCLE_RANGE = 400;
+// ACTION: how far you can reach (the ring round you on the map): tap any Kiki, supply stop or circle inside it. Owner: "the
+// ring is not extending quite far enough, I need more chances to capture more Kikis, let's increase the circumference by
+// 30%" (it was 40 m).
+export const KIKI_CELL = 55, SPAWN_CHANCE = 0.6, VISIT_EVERY = 300, STOP_CELL = 250, NEARBY = 200, VISIBLE = 70, ACTION = 52, CIRCLE_RANGE = 400;
 export const WORLD_SEED = 'KIKISAFARI-1';
 
 /** Everything near the player: Kikis, supply stops and Rune Circles (real landmarks when map data is loaded). */
@@ -279,7 +282,7 @@ export function nearby(me, now, { home = null, progress = null, caught = new Set
   }
   { // Visitors: every 5 minutes a Kiki turns up 15 to 35 m from where you are (on the street), so there's always
     // something to catch, even at home. Anyone standing in the same spot at the same time sees the same visitor.
-    // It's always within reach (40 m): on the street if one is close enough, otherwise right by you (if you're at home,
+    // It's always within reach (ACTION): on the street if one is close enough, otherwise right by you (if you're at home,
     // that's your own garden).
     const g = cellOf(me, 30), w = Math.floor(now / VISIT_EVERY), r = rng(hash(WORLD_SEED, 'visit', g.x, g.y, w));
     const ctx = { habitat: (mapped && data.habitatAt(g.center)) || rotatingHabitat(g.center, now, WORLD_SEED), night: isNight(g.center, date), ...mods };

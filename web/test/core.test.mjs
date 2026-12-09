@@ -256,8 +256,9 @@ test('eggs: from stops, warm in a nest, hatch by walking, extra nests wear out',
 });
 test('buddy finds Fluff as you walk', () => {
   const p = R.newSave(), k = R.addKiki(p, R.rollKiki('pine', 5, C.rng(1)), 1); R.setBuddy(p, k.uid);
-  assert.equal(R.walkBuddy(p, 0.6), 0); assert.equal(R.walkBuddy(p, 0.6), 1); assert.equal(p.fluff.pine, 1); assert.ok(Math.abs(p.buddy.km - 0.2) < 1e-9);
-  assert.equal(R.walkBuddy(p, 2.05), 2);
+  // (a Common finds one every 0.5 km: halved, owner)
+  assert.equal(R.walkBuddy(p, 0.3), 0); assert.equal(R.walkBuddy(p, 0.3), 1); assert.equal(p.fluff.pine, 1); assert.ok(Math.abs(p.buddy.km - 0.1) < 1e-9);
+  assert.equal(R.walkBuddy(p, 1.025), 2);
 });
 test('tasks: one per stop per day, tracked, claimed for a stamp; seven stamps fill the card', () => {
   const p = R.newSave(), t0 = Math.floor(new Date(2026, 10, 2, 12).getTime() / 1000);

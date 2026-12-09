@@ -295,7 +295,8 @@ export function hatchKiki(egg, explorerLevel, r = sysRng) {
 export const NEST_USES = 3;
 
 // ---------- buddy ----------
-export const BUDDY_KM = { Common: 1, Rare: 3, Epic: 5, Legendary: 5 };
+// (walking challenges halved, owner: "make the walking challenges easier by half"; they were 1, 3, 5 and 5 km)
+export const BUDDY_KM = { Common: 0.5, Rare: 1.5, Epic: 2.5, Legendary: 2.5 };
 export function setBuddy(p, uid) { p.buddy = uid == null ? null : { uid, km: 0 }; }
 /** Walking with your buddy: every 1, 3 or 5 km (by rarity) it finds a Fluff. Returns how many it found. */
 export function walkBuddy(p, km) {
@@ -320,7 +321,7 @@ export const TASKS = [
   { type: 'spin', n: 3, text: 'Spin 3 supply stops', reward: { items: { rune: 5, honey: 2 } } },
   { type: 'power', n: 3, text: 'Power up Kikis 3 times', reward: { sprouts: 600 } },
   { type: 'evolve', n: 1, text: 'Evolve a Kiki', reward: { items: { star: 2 }, sprouts: 800 } },
-  { type: 'walk', n: 1, text: 'Walk 1 km', reward: { items: { sunseed: 2 } } },
+  { type: 'walk', n: 0.5, text: 'Walk 0.5 km', reward: { items: { sunseed: 2 } } }, // (was 1 km: halved, owner)
   { type: 'feed', n: 3, text: 'Give Kikis 3 treats', reward: { items: { rune: 5 } } },
   { type: 'hatch', n: 1, text: 'Hatch an egg', reward: { kiki: 'zap' } },
 ];
@@ -360,7 +361,7 @@ export const STORY = [
     tasks: [{ type: 'catch', el: 'Leaf', n: 2, text: 'Catch 2 Leaf Kikis' }, { type: 'catch', el: 'Water', n: 2, text: 'Catch 2 Water Kikis' }, { type: 'catch', n: 8, text: 'Catch 8 Kikis' }],
     reward: { items: { moon: 10 }, xp: 1500, kiki: 'lily' }, outro: 'Look at this Lily Kiki! It was sitting right in the middle of a spiral, humming.' },
   { title: 'Warm Eggs', intro: 'Kiki eggs have been turning up at supply stops. Keep one warm in your nest and walk, and it will hatch. I wonder what the spirals have to do with it.',
-    tasks: [{ type: 'hatch', n: 1, text: 'Hatch an egg' }, { type: 'walk', n: 2, text: 'Walk 2 km' }, { type: 'feed', n: 3, text: 'Give Kikis 3 treats' }],
+    tasks: [{ type: 'hatch', n: 1, text: 'Hatch an egg' }, { type: 'walk', n: 1, text: 'Walk 1 km' }, { type: 'feed', n: 3, text: 'Give Kikis 3 treats' }],
     reward: { items: { sunseed: 5 }, xp: 2000, sprouts: 2000 }, outro: 'Every egg has a tiny spiral on it, just like a Rune Stone. They must come through the portals!' },
   { title: 'Growing Up', intro: 'Kikis grow stronger with Sprouts and Fluff, and some evolve into something new. The portals seem to open wider for Kikis that have grown.',
     tasks: [{ type: 'evolve', n: 1, text: 'Evolve a Kiki' }, { type: 'power', n: 5, text: 'Power up Kikis 5 times' }, { type: 'catch', n: 15, text: 'Catch 15 Kikis' }],
@@ -377,14 +378,14 @@ export function claimChapter(p) { if (!chapterReady(p)) return null; const ch = 
 const speciesCaught = p => Object.keys(p.caught).filter(id => p.caught[id] > 0).length;
 export const MEDALS = [
   { id: 'collector', name: 'Collector', what: 'Kikis caught', get: p => p.stats.catches, tiers: [10, 100, 1000] },
-  { id: 'wanderer', name: 'Wanderer', what: 'km walked', get: p => p.stats.km, tiers: [10, 100, 1000] },
+  { id: 'wanderer', name: 'Wanderer', what: 'km walked', get: p => p.stats.km, tiers: [5, 50, 500] }, // (walking medals halved, owner)
   { id: 'supplier', name: 'Supplier', what: 'supply stops spun', get: p => p.stats.stops, tiers: [10, 100, 1000] },
   { id: 'logkeeper', name: 'Log Keeper', what: 'Safari Log entries', get: speciesCaught, tiers: [10, 25, 45] },
   { id: 'sharpshooter', name: 'Sharpshooter', what: 'Excellent throws', get: p => p.stats.excellent, tiers: [5, 50, 500] },
   { id: 'evolver', name: 'Evolver', what: 'Kikis evolved', get: p => p.stats.evolved, tiers: [3, 30, 200] },
   { id: 'nestwarmer', name: 'Nest Warmer', what: 'eggs hatched', get: p => p.stats.hatched, tiers: [5, 50, 500] },
   { id: 'sparkle', name: 'Sparkle Seeker', what: 'Sparkle Kikis caught', get: p => p.stats.sparkles, tiers: [1, 10, 50] },
-  { id: 'buddy', name: 'Best Buddies', what: 'km with your buddy', get: p => p.stats.buddyKm, tiers: [10, 100, 1000] },
+  { id: 'buddy', name: 'Best Buddies', what: 'km with your buddy', get: p => p.stats.buddyKm, tiers: [5, 50, 500] },
   { id: 'ranger', name: 'Ranger', what: 'tasks done', get: p => p.stats.tasks, tiers: [10, 100, 1000] },
   ...ELEMENTS.map(el => ({ id: 'el-' + el, name: el + ' Friend', what: el + ' Kikis caught', el, get: p => p.stats.el[el] || 0, tiers: [10, 50, 200] })),
 ];
