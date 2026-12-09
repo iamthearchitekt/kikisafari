@@ -5,6 +5,8 @@ import * as THREE from '../vendor/three.module.min.js';
 import { rng } from './core.js';
 import { realTree, realBush, lawn, frond, leafMaterial, mushrooms, flower, bake } from './foliage.js';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
+import { pointLayer, sparkTexture, emberTexture } from './art.js';
+import { fxTier } from './services.js';
 
 const MOODS = {
   day: { top: 0x5eb2ff, horizon: 0xe2f4ff, ground: 0x4f9638, groundDark: 0x2f6a26, cloud: '255,255,255', fog: 0xd8efff, stars: 0, fireflies: 0 },
@@ -81,6 +83,37 @@ function mountains(mood, M, r) {
   return g;
 }
 
+// The air of a magic place (owner: "particle embers, star dust", "more like magic and mysterious"): star dust drifting
+// and twinkling all round, embers rising slowly through it and cooling as they go, and spores floating up from the
+// mushroom caps in their own colours. One cloud of points per kind (art.js pointLayer); fewer on a slower phone (fxTier).
+const HOT = new THREE.Color(0xfff2b0), WARM = new THREE.Color(0xff8a1f), COOL = new THREE.Color(0xb3200a);
+function magicAir(group, mood, spores) {
+  const T = fxTier(), night = mood !== 'day', R = Math.random, c = new THREE.Color();
+  const cols = (night ? [0xd9c4ff, 0x9fe8ff, 0xffd6f2, 0xfff0b0] : [0xfff4c8, 0xffffff, 0xe8dcff]).map(x => new THREE.Color(x));
+  const ring = () => { const a = R() * 6.283, d = 1.3 + Math.sqrt(R()) * 8.5; return [Math.cos(a) * d, Math.sin(a) * d]; };
+  const dust = [], embers = [], sp = [], ND = Math.round((night ? 420 : 300) * T), NE = Math.round(110 * T), NS = spores.length ? Math.round(Math.min(90, spores.length * 2) * T) : 0;
+  // (half of the dust soft glowing orbs, half twinkling stars)
+  for (let i = 0; i < ND; i++) { const [x, z] = ring(); dust.push({ x, z, y: 0.15 + R() * 3.2, ph: R() * 6.28, col: cols[i % cols.length], s: 0.06 + R() * 0.07, orb: i % 2 === 0 }); }
+  const ember = (e, fresh) => { const [x, z] = ring(); Object.assign(e, { x, z, y: fresh ? R() * 2.5 : 0.05, vy: 0.22 + R() * 0.3, age: fresh ? R() * 4 : 0, life: 3 + R() * 3, ph: R() * 6.28, s: 0.08 + R() * 0.07 }); return e; };
+  for (let i = 0; i < NE; i++) embers.push(ember({}, true));
+  const spore = (o, fresh) => { const m = spores[Math.floor(R() * spores.length)]; Object.assign(o, { x: m.x + (R() - 0.5) * m.h * 0.6, z: m.z + (R() - 0.5) * m.h * 0.6, y: m.h * (0.7 + R() * 0.4), vy: 0.08 + R() * 0.12, age: fresh ? R() * 4 : 0, life: 3 + R() * 3, ph: R() * 6.28, col: new THREE.Color(m.cap).lerp(new THREE.Color(0xffffff), 0.35), s: 0.06 + R() * 0.05 }); return o; };
+  for (let i = 0; i < NS; i++) sp.push(spore({}, true));
+  const stars = pointLayer(group, sparkTexture(), ND + NS), glows = pointLayer(group, emberTexture(), NE + ND);
+  return { update(dt, t) {
+    let n = 0;
+    let g = 0;
+    for (const d of dust) { d.x += Math.sin(t * 0.3 + d.ph) * 0.08 * dt; d.z += Math.cos(t * 0.27 + d.ph) * 0.08 * dt; d.y += (Math.sin(t * 0.5 + d.ph * 2) * 0.05 + 0.02) * dt; if (d.y > 3.6) d.y = 0.15;
+      const tw = (night ? 1 : 0.7) * (0.3 + 0.7 * Math.abs(Math.sin(t * 1.7 + d.ph * 3)));
+      if (d.orb) glows.write(g++, d.x, d.y, d.z, d.col, d.s * 0.8, tw * 0.75, 0); else stars.write(n++, d.x, d.y, d.z, d.col, d.s * 1.3, tw, t * 0.5 + d.ph); }
+    for (const o of sp) { o.age += dt; if (o.age > o.life) spore(o, false); const k = o.age / o.life; o.y += o.vy * dt; o.x += Math.sin(t * 0.8 + o.ph) * 0.05 * dt;
+      stars.write(n++, o.x, o.y, o.z, o.col, o.s, Math.sin(k * Math.PI) * 0.95, t + o.ph); }
+    stars.done(n);
+    for (const e of embers) { e.age += dt; if (e.age > e.life) ember(e, false); const k = e.age / e.life; e.y += e.vy * dt; e.x += Math.sin(t * 1.3 + e.ph) * 0.12 * dt; e.z += Math.cos(t * 1.1 + e.ph) * 0.12 * dt;
+      c.copy(HOT).lerp(WARM, Math.min(1, k * 2)).lerp(COOL, Math.max(0, k * 2 - 1)); glows.write(g++, e.x, e.y, e.z, c, e.s * (1 - 0.4 * k), (1 - k) * (night ? 1 : 0.75) * (0.6 + 0.4 * Math.sin(t * 18 + e.ph * 5)), 0); }
+    glows.done(g);
+  } };
+}
+
 /**
  * The meadow, centred on (0, y, 0). keepClear: [{ x, z, r }] spots left bare (where Kikis stand). grassRadius: how far
  * the grass carpet reaches. treeRing: [near, far] radius of the trees. mountains: a big peak (straight ahead, see .mountains) and hills round
@@ -127,6 +160,7 @@ export function meadow({ mood = 'day', y = 0, keepClear = [], grassRadius = 7, t
   // the title screen"): ferns, flowering bushes, wildflowers and glowing mushrooms in a ring from a few metres out (the
   // ground round you stays clear for throwing) to past the trees, thickest at the tree trunks. All the ferns are one
   // instanced mesh and the rest is merged, so it stays light on the phone.
+  const spores = [];
   if (underbrush) {
     const ub = new THREE.Group(), NEAR = 3.4, FAR = treeRing[1] + 3, caps = [0x4fd8ff, 0xff4fd8, 0xb46bff, 0x6dffb0], petals = ['#ff8fc8', '#fff27a', '#9fd8ff', '#ffffff', '#c4a8ff'];
     const ferns = [], spot = (lo, hi) => { const a = r.next() * Math.PI * 2, d = lo + Math.sqrt(r.next()) * (hi - lo); return [Math.cos(a) * d, Math.sin(a) * d]; };
@@ -135,13 +169,16 @@ export function meadow({ mood = 'day', y = 0, keepClear = [], grassRadius = 7, t
     for (let i = 0; i < 70; i++) { const [x, z] = spot(NEAR, 9); if (!clear(x, z)) ferns.push({ x, z, size: 0.5 + r.next() * 0.35 }); }
     for (let i = 0; i < 20; i++) { const [x, z] = spot(NEAR + 0.6, 9); put(realBush(0.38 + r.next() * 0.25, r.next() < 0.6 ? [0xff8fc8, 0xfff27a, 0x9fd8ff][i % 3] : null, 200 + i), x, z); }
     for (let i = 0; i < 60; i++) { const [x, z] = spot(NEAR, 8); put(flower(0.22 + r.next() * 0.14, petals[i % petals.length]), x, z); }
-    for (let i = 0; i < 44; i++) { const [x, z] = spot(NEAR, 10); put(mushrooms(0.24 + r.next() * 0.22, caps[i % 4]), x, z); }
+    // (the mushrooms bigger, owner: "maybe bigger mushrooms", "more like magic and mysterious"; and their spores drifting
+    // up: see magicAir)
+    const shroom = (h, cap, x, z) => { if (clear(x, z)) return; put(mushrooms(h, cap), x, z); spores.push({ x, z, h, cap }); };
+    for (let i = 0; i < 44; i++) { const [x, z] = spot(NEAR, 10); shroom((0.24 + r.next() * 0.22) * 1.7, caps[i % 4], x, z); }
     // between the trees: big ferns and bushes all round, mushrooms at the foot of each trunk
     for (let i = 0; i < 170; i++) { const [x, z] = spot(9, FAR); ferns.push({ x, z, size: 1.1 + r.next() * 0.7 }); }
     for (let i = 0; i < 26; i++) { const [x, z] = spot(10, FAR); put(realBush(0.9 + r.next() * 0.5, r.next() < 0.5 ? [0xff8fc8, 0xfff27a, 0x9fd8ff][i % 3] : null, 300 + i), x, z); }
     trunks.forEach(({ a, d }, i) => {
       for (let k = 0; k < 3; k++) { const aa = a + (r.next() - 0.5) * 0.12, dd = d - 1 - r.next() * 1.5; ferns.push({ x: Math.cos(aa) * dd, z: Math.sin(aa) * dd, size: 1.2 + r.next() * 0.6 }); }
-      const aa = a + (r.next() - 0.5) * 0.08, dd = d - 0.9; put(mushrooms(0.5 + r.next() * 0.35, caps[i % 4]), Math.cos(aa) * dd, Math.sin(aa) * dd);
+      const aa = a + (r.next() - 0.5) * 0.08, dd = d - 0.9; shroom((0.5 + r.next() * 0.35) * 1.6, caps[i % 4], Math.cos(aa) * dd, Math.sin(aa) * dd);
     });
     bake(ub); group.add(ub);
     // the ferns: 11 fronds each, all in one instanced mesh
@@ -170,6 +207,7 @@ export function meadow({ mood = 'day', y = 0, keepClear = [], grassRadius = 7, t
     }
     crowns.instanceMatrix.needsUpdate = trunks.instanceMatrix.needsUpdate = true; crowns.instanceColor.needsUpdate = true; group.add(trunks, crowns);
   }
+  const air = magicAir(group, mood, spores);
   // fireflies (night and raids)
   let flies = null, base = null;
   if (M.fireflies) {
@@ -180,6 +218,7 @@ export function meadow({ mood = 'day', y = 0, keepClear = [], grassRadius = 7, t
   return {
     group, fog: M.fog, mountains: peaks,
     update(dt, t) {
+      air.update(dt, t);
       for (const c of clouds) { c.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), dt * 0.004); }
       if (flies) { const p = flies.geometry.attributes.position; for (let i = 0; i < p.count; i++) { p.setX(i, base[i * 3] + Math.sin(t * 0.6 + i) * 0.4); p.setY(i, base[i * 3 + 1] + Math.sin(t * 1.1 + i * 2.3) * 0.25); p.setZ(i, base[i * 3 + 2] + Math.cos(t * 0.5 + i * 1.7) * 0.4); } p.needsUpdate = true; flies.material.opacity = 0.65 + Math.sin(t * 2.2) * 0.3; }
     },

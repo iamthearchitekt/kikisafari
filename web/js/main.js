@@ -17,7 +17,7 @@ import { initOnline, connect, checkIn, syncProfile, openFriends, openLeagues, op
 import { cosmicCanvas } from './art.js';
 import { playMusic, musicName, setMusic } from './music.js';
 import { premium, light } from './lux.js';
-import { $, toast, panel, hx, sfx, unlockAudio, audioRunning, setSound, settings, loadProgress, saveProgress, tuning, saveTuning, debug, saveDebug, fmtDist, view } from './services.js';
+import { $, toast, panel, hx, sfx, unlockAudio, audioRunning, setSound, settings, loadProgress, saveProgress, tuning, saveTuning, debug, saveDebug, fmtDist, view, noteFrame } from './services.js';
 
 const app = {
   progress: loadProgress(), progressApi: C.progressApi, caught: new Set(), mapMode: true, tasks: new Set(), encounter: null,
@@ -317,7 +317,7 @@ let last = performance.now(), time = 0, hudTick = 0, walkFix = null;
 function frame(now) {
   // battery saver: 30 frames a second on the map and in AR (catches and battles stay at full speed)
   if (settings.get('battery', false) && !app.encounter && !app.inBattle && now - last < 30) { requestAnimationFrame(frame); return; }
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
+  const dt = Math.min(0.05, (now - last) / 1000); noteFrame((now - last) / 1000); last = now; time += dt;
   for (const task of [...app.tasks]) if (task(dt)) app.tasks.delete(task);
   if (!$('game').hidden && app.loc.fix) {
     app.loc.simWalk(keys, app.mapMode ? (app.map.yaw || 0) : app.world.orient.heading, dt);

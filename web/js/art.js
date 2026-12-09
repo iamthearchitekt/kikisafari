@@ -4,6 +4,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { rng, hash, variant, kikiSize } from './core.js';
 import { premium, light } from './lux.js';
+import { fxTier } from './services.js';
 import { mergeGeometries, mergeVertices } from '../vendor/addons/utils/BufferGeometryUtils.js';
 import { makeExplorer3D, explorerReady, preloadExplorer, loadExplorerKit, addInkNormals, inkMaterial, SEXES, SHIRTS, LEGWEAR, HAIRDOS, HAIR_FOR, SHADES, FRAMES, LENSES, SHOES, SHOE_COLORS } from './explorer3d.js';
 export { preloadExplorer, loadExplorerKit, explorerReady, SEXES, SHIRTS, LEGWEAR, HAIRDOS, HAIR_FOR, SHADES, FRAMES, LENSES, SHOES, SHOE_COLORS };
@@ -1255,7 +1256,7 @@ export function makeCircle(keeperId) {
 }
 
 let _spark;
-function sparkTexture() {
+export function sparkTexture() {
   if (_spark) return _spark;
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), id = x.createImageData(64, 64);
   for (let y = 0; y < 64; y++) for (let X = 0; X < 64; X++) {
@@ -1264,28 +1265,77 @@ function sparkTexture() {
   }
   x.putImageData(id, 0, 0); return _spark = new THREE.CanvasTexture(c);
 }
-/** Little additive stars: bursts outward, or streams inward to a point (the portal's pull). */
+// ---------- particles, batched (owner: "can we upgrade all the shader animations without overtaxing the game system?",
+// "particle embers, star dust", "more like magic and mysterious") ----------
+// Every particle used to be its own sprite, each drawn on its own: the heaviest part of a big moment. Now a whole set
+// of particles is one point cloud, drawn in one go, which leaves room for many more of them.
+const PT_VS = `attribute float size; attribute float alpha; attribute float spin; attribute vec3 tint; uniform float uH; varying vec3 vT; varying float vA; varying float vS;
+  void main(){ vT = tint; vA = alpha; vS = spin; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = min(72., size * uH * projectionMatrix[1][1] / max(.05, -mv.z)); }`; // (capped: one right by the camera is never a blob)
+const PT_FS = `uniform sampler2D map; varying vec3 vT; varying float vA; varying float vS;
+  void main(){ vec2 c = gl_PointCoord - .5; float s = sin(vS), k = cos(vS); c = mat2(k, -s, s, k) * c; vec4 t = texture2D(map, c + .5);
+    vec3 o = clamp(vT * t.rgb * t.a * vA, 0., 1.); gl_FragColor = vec4(o, max(o.r, max(o.g, o.b))); }`; // (light only: see lightOnly)
+let _ember = null;
+export function emberTexture() { // a soft hot dot
+  if (_ember) return _ember; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,.75)'); g.addColorStop(0.6, 'rgba(255,255,255,.18)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  return _ember = new THREE.CanvasTexture(c);
+}
+/** A cloud of points drawn in one go. write(i, x, y, z, color, size, alpha, spin) each frame, then done(n). */
+export function pointLayer(scene, map, max = 128) {
+  const u = { map: { value: map }, uH: { value: 400 } }, mat = lightOnly(new THREE.ShaderMaterial({ uniforms: u, vertexShader: PT_VS, fragmentShader: PT_FS, transparent: true, depthWrite: false }));
+  const geo = new THREE.BufferGeometry(), pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 6; scene.add(pts);
+  const sz = new THREE.Vector2(); pts.onBeforeRender = r => { r.getDrawingBufferSize(sz); u.uH.value = sz.y / 2; };
+  let A = null; const alloc = n => { A = { p: new Float32Array(n * 3), c: new Float32Array(n * 3), s: new Float32Array(n), a: new Float32Array(n), r: new Float32Array(n), n };
+    geo.setAttribute('position', new THREE.BufferAttribute(A.p, 3)); geo.setAttribute('tint', new THREE.BufferAttribute(A.c, 3)); geo.setAttribute('size', new THREE.BufferAttribute(A.s, 1)); geo.setAttribute('alpha', new THREE.BufferAttribute(A.a, 1)); geo.setAttribute('spin', new THREE.BufferAttribute(A.r, 1)); };
+  alloc(max);
+  return { points: pts,
+    room(n) { if (n > A.n) alloc(Math.max(n, A.n * 2)); },
+    write(i, x, y, z, col, size, alpha, spin) { A.p[i * 3] = x; A.p[i * 3 + 1] = y; A.p[i * 3 + 2] = z; A.c[i * 3] = col.r; A.c[i * 3 + 1] = col.g; A.c[i * 3 + 2] = col.b; A.s[i] = size; A.a[i] = alpha; A.r[i] = spin; },
+    done(n) { geo.setDrawRange(0, n); for (const k of ['position', 'tint', 'size', 'alpha', 'spin']) geo.attributes[k].needsUpdate = true; },
+    dispose() { scene.remove(pts); geo.dispose(); mat.dispose(); } };
+}
+const HOT = new THREE.Color(0xfff2b0), COOL = new THREE.Color(0xb3200a), _c = new THREE.Color();
+/** Little additive stars: bursts outward, or streams inward to a point (the portal's pull); and now embers (rising,
+ *  flickering, cooling from yellow through orange to red) and star dust (fine motes twinkling as they drift). */
 export class Sparkles {
-  constructor(scene) { this.scene = scene; this.live = []; }
-  burst(at, count, color, size, speed = 0.6, life = 0.7) { this._spawn(at, count, color, size, life, () => new THREE.Vector3().randomDirection().multiplyScalar(speed * (0.4 + Math.random() * 0.6)).add(new THREE.Vector3(0, speed * 0.3, 0)), null); }
-  implode(sink, radius, count, color, size, life = 0.8) {
-    this._spawn(sink, count, color, size, life, null, s => { const off = new THREE.Vector3().randomDirection().multiplyScalar(radius * (0.6 + Math.random() * 0.4)); s.position.copy(sink).add(off); return new THREE.Vector3().crossVectors(off, new THREE.Vector3(0, 1, 0)).normalize().multiplyScalar(radius * 1.5); });
+  constructor(scene) { this.scene = scene; this.live = []; this.stars = pointLayer(scene, sparkTexture()); this.glows = pointLayer(scene, emberTexture()); }
+  _n(count) { return Math.max(1, Math.round(count * fxTier())); }
+  burst(at, count, color, size, speed = 0.6, life = 0.7) {
+    const col = new THREE.Color(color);
+    for (let i = 0, n = this._n(count); i < n; i++) this.live.push({ k: 0, p: at.clone(), v: new THREE.Vector3().randomDirection().multiplyScalar(speed * (0.4 + Math.random() * 0.6)).add(new THREE.Vector3(0, speed * 0.3, 0)), col, size, age: 0, life, seed: Math.random() * 9 });
   }
-  _spawn(at, count, color, size, life, vel, implodeInit) {
-    for (let i = 0; i < count; i++) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTexture(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-      s.position.copy(at); s.scale.setScalar(size);
-      const v = implodeInit ? implodeInit(s) : vel();
-      this.scene.add(s); this.live.push({ s, v, age: 0, life, size, sink: implodeInit ? at.clone() : null });
-    }
+  implode(sink, radius, count, color, size, life = 0.8) {
+    const col = new THREE.Color(color);
+    for (let i = 0, n = this._n(count); i < n; i++) { const off = new THREE.Vector3().randomDirection().multiplyScalar(radius * (0.6 + Math.random() * 0.4)); this.live.push({ k: 0, p: sink.clone().add(off), v: new THREE.Vector3().crossVectors(off, new THREE.Vector3(0, 1, 0)).multiplyScalar(2), sink: sink.clone(), col, size, age: 0, life, seed: Math.random() * 9 }); }
+  }
+  /** Embers rising from around a point. */
+  embers(at, count, { color = 0xff8a1f, size = 0.05, spread = 0.3, rise = 0.6, life = 1.4 } = {}) {
+    const col = new THREE.Color(color);
+    for (let i = 0, n = this._n(count); i < n; i++) this.live.push({ k: 1, p: at.clone().add(new THREE.Vector3((Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread * 0.5, (Math.random() - 0.5) * spread)), v: new THREE.Vector3((Math.random() - 0.5) * 0.3, rise * (0.6 + Math.random() * 0.6), (Math.random() - 0.5) * 0.3), col, size: size * (0.6 + Math.random() * 0.8), age: 0, life: life * (0.6 + Math.random() * 0.6), seed: Math.random() * 9 });
+  }
+  /** Star dust drifting round a point. */
+  dust(at, count, { color = 0xd9c4ff, size = 0.035, radius = 0.6, life = 2 } = {}) {
+    const col = new THREE.Color(color);
+    for (let i = 0, n = this._n(count); i < n; i++) this.live.push({ k: 2, p: at.clone().add(new THREE.Vector3().randomDirection().multiplyScalar(radius * Math.random())), v: new THREE.Vector3().randomDirection().multiplyScalar(0.08), col, size: size * (0.5 + Math.random()), age: 0, life: life * (0.6 + Math.random() * 0.7), seed: Math.random() * 9 });
   }
   update(dt) {
+    let ns = 0, ng = 0; this.stars.room(this.live.length); this.glows.room(this.live.length);
     for (let i = this.live.length - 1; i >= 0; i--) {
-      const p = this.live[i]; p.age += dt; const k = p.age / p.life;
-      if (k >= 1) { this.scene.remove(p.s); p.s.material.dispose(); this.live.splice(i, 1); continue; }
-      if (p.sink) { p.v.addScaledVector(p.sink.clone().sub(p.s.position), 18 * dt); p.v.multiplyScalar(1 - dt * 3); } else p.v.multiplyScalar(1 - dt * 2.5);
-      p.s.position.addScaledVector(p.v, dt); p.s.material.opacity = 1 - k * k; p.s.scale.setScalar(p.size * (1 - k * 0.6)); p.s.material.rotation = p.age * 3;
+      const q = this.live[i]; q.age += dt; const k = q.age / q.life;
+      if (k >= 1) { this.live.splice(i, 1); continue; }
+      if (q.k === 1) { // an ember: up on the heat, swirling a little, flickering as it cools
+        q.v.x += Math.sin(q.age * 7 + q.seed) * 0.8 * dt; q.v.z += Math.cos(q.age * 6 + q.seed) * 0.8 * dt; q.v.multiplyScalar(1 - dt * 0.6); q.p.addScaledVector(q.v, dt);
+        _c.copy(HOT).lerp(q.col, Math.min(1, k * 2)).lerp(COOL, Math.max(0, k * 2 - 1));
+        this.glows.write(ng++, q.p.x, q.p.y, q.p.z, _c, q.size * (1 - 0.5 * k), (1 - k) * (0.65 + 0.35 * Math.sin(q.age * 25 + q.seed)), 0);
+      } else if (q.k === 2) { // star dust: drifting, twinkling
+        q.p.addScaledVector(q.v, dt);
+        this.stars.write(ns++, q.p.x, q.p.y, q.p.z, q.col, q.size, Math.sin(k * Math.PI) * (0.45 + 0.55 * Math.abs(Math.sin(q.age * 7 + q.seed))), q.age);
+      } else { // a sparkle (as before)
+        if (q.sink) { q.v.addScaledVector(q.sink.clone().sub(q.p), 18 * dt); q.v.multiplyScalar(1 - dt * 3); } else q.v.multiplyScalar(1 - dt * 2.5);
+        q.p.addScaledVector(q.v, dt); this.stars.write(ns++, q.p.x, q.p.y, q.p.z, q.col, q.size * (1 - k * 0.6), 1 - k * k, q.age * 3);
+      }
     }
+    this.stars.done(ns); this.glows.done(ng);
   }
 }
 

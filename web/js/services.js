@@ -63,6 +63,12 @@ export function unlockAudio() {
 }
 /** Is sound actually playing (not waiting for a touch)? */
 export const audioRunning = () => !!ac && ac.state === 'running';
+// How much detail the effects use (owner: "can we upgrade all the shader animations without overtaxing the game system?"):
+// less with Battery saver; otherwise by how smoothly this phone has been drawing (the render loops note every frame).
+// 1 is full, 0.75 a little less, 0.5 half. (Settings key 'fx' can force a level, for testing.)
+let frameDt = 1 / 60;
+export const noteFrame = dt => { if (dt > 0 && dt < 0.5) frameDt += (dt - frameDt) * 0.03; };
+export function fxTier() { const f = settings.get('fx', null); if (f != null) return f; if (settings.get('battery', false)) return 0.45; return frameDt < 1 / 48 ? 1 : frameDt < 1 / 32 ? 0.75 : 0.5; }
 /** For the music player: the shared audio context and master volume (null until the first tap). */
 export const audioOut = () => (ac ? { ac, master } : null);
 export function setSound(on) { settings.set('sound', on); if (master) master.gain.value = on ? 1 : 0; }

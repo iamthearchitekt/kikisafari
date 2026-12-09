@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import * as C from './core.js';
 import * as R from './rules.js';
 import { makeKiki, KikiMotion, vortexify, dropShapes, kikiLights, portrait, OUTFITS, SKINS, Sparkles, makeExplorer, lookOf, encodeLook, BEARDS, HATS, HAIR_COLORS, CLOTHES, SEXES, SHIRTS, LEGWEAR, HAIRDOS, HAIR_FOR, SHOES, SHOE_COLORS, SHADES, FRAMES, LENSES, loadExplorerKit, preloadExplorer, explorerReady, forgetExplorerPortraits } from './art.js';
-import { $, vibe, toast, panel, hx, sfx, voice, settings, reducedMotion, wait, fmtDist, fmtKm } from './services.js';
+import { $, vibe, toast, panel, hx, sfx, voice, settings, reducedMotion, wait, fmtDist, fmtKm, noteFrame } from './services.js';
 import { openShop, openPrivacy } from './shop.js';
 import { setMusic } from './music.js';
 import { stopClimax, makeFx } from './stopfx.js';
@@ -52,7 +52,7 @@ export function liveStage(container, build) {
   let alive = true, last = performance.now(), t = 0, w = 0, h = 0;
   const loop = now => {
     if (!alive) return;
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+    const dt = Math.min(0.05, (now - last) / 1000); noteFrame((now - last) / 1000); last = now; t += dt;
     if (container.clientWidth !== w || container.clientHeight !== h) { w = container.clientWidth; h = container.clientHeight; r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.setSize(w, h, false); cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix(); }
     if (api.update) api.update(dt, t);
     r.render(scene, cam); if (canvas.style.visibility) canvas.style.visibility = '';
