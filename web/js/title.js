@@ -187,9 +187,10 @@ export function startTitle(host) {
       if ((fly -= dt) <= 0) { fly = 0.25; sparkles.burst(new THREE.Vector3((Math.random() - 0.5) * 6, -1 + Math.random() * 3.5, -1 + Math.random() * 3), 1, Math.random() < 0.5 ? 0xfff27a : 0xc4ff9a, 0.09, 0.15, 2.2); }
       // the magic in the air, as in the meadow (owner: "particle embers, star dust", "more like magic and mysterious"):
       // embers rising slowly from the ground, cooling as they go, and star dust twinkling as it drifts; fewer on a slow phone
-      if ((air -= dt) <= 0) { air = 0.16 / Math.max(0.4, fxTier()); const x = (Math.random() - 0.5) * 6.5, z = -1.2 + Math.random() * 3.6;
-        if (Math.random() < 0.45) sparkles.embers(new THREE.Vector3(x, -1.25, z), 1, { color: Math.random() < 0.5 ? 0xff8a1f : 0xffb000, size: 0.07, spread: 0.2, rise: 0.28, life: 3.6 });
-        else sparkles.dust(new THREE.Vector3(x, -1 + Math.random() * 3.6, z), 1, { color: [0xd9c4ff, 0x9fe8ff, 0xffd6f2, 0xfff0b0][Math.floor(Math.random() * 4)], size: 0.07, radius: 0.1, life: 3.2 }); }
+      if ((air -= dt) <= 0) { air = 0.11 / Math.max(0.4, fxTier()); let x = (Math.random() - 0.5) * 6.5; const z = -1.2 + Math.random() * 3.6;
+        if (Math.abs(x) < 1.1 && z > -0.5) x = Math.sign(x || 1) * (1.1 + Math.random() * 2); // (never across Kiki)
+        if (Math.random() < 0.45) sparkles.embers(new THREE.Vector3(x, -1.25, z), 1, { color: Math.random() < 0.5 ? 0xff8a1f : 0xffb000, size: 0.1, spread: 0.2, rise: 0.28, life: 3.6 });
+        else sparkles.dust(new THREE.Vector3(x, -1 + Math.random() * 3.6, z), 1, { color: [0xd9c4ff, 0x9fe8ff, 0xffd6f2, 0xfff0b0][Math.floor(Math.random() * 4)], size: 0.11, radius: 0.1, life: 3.2 }); }
       sparkles.update(dt);
     } };
   });

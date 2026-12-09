@@ -547,9 +547,9 @@ export class Encounter {
         const [m1, m2] = this.stoneCols(), dustIn = { main: 'star', cols: [m1, m2, 0xffffff], extra: 'dot', extraCols: [m1], extraSize: 0.8 };
         this.sparkles.implode(portalPos, 0.35, 26, m1, 0.028, d); this.sparkles.implode(portalPos, 0.25, 12, m2, 0.02, d * 0.9);
         // (owner: "make sure these carry over"; its aura's flames, bubbles, leaves… swirl in with it, with the stone's star dust)
-        this.sparkles.shapes(this.center, 14, this.v.element, { size: 0.045, life: d * 1.2, spread: 0.2, sink: portalPos });
-        const swirlIn = dt => { if (Math.random() < dt * 26) this.sparkles.shapes(this.center, 1, this.v.element, { size: 0.04, life: 0.7, spread: 0.22, sink: portalPos, extra: false });
-          if (Math.random() < dt * 30) this.sparkles.shapes(this.center, 1, dustIn, { size: 0.03, life: 0.6, spread: 0.28, sink: portalPos }); };
+        this.sparkles.shapes(this.center, 20, this.v.element, { size: 0.08, life: d * 1.2, spread: 0.22, sink: portalPos });
+        const swirlIn = dt => { if (Math.random() < dt * 40) this.sparkles.shapes(this.center, 1, this.v.element, { size: 0.07, life: 0.7, spread: 0.24, sink: portalPos, extra: false });
+          if (Math.random() < dt * 34) this.sparkles.shapes(this.center, 1, dustIn, { size: 0.045, life: 0.6, spread: 0.3, sink: portalPos }); };
         // Jumanji: Kiki twists into the swirl like water down a drain, edges smearing into spiral arms, until it's gone
         const start = this.kiki.position.clone(), s0 = this.scale, rot0 = this.kiki.rotation.clone();
         if (this.aura) this.aura.visible = false; // (into the portal: the aura goes with it)
@@ -579,8 +579,8 @@ export class Encounter {
         await this.anim(d, k => { const kk = Math.min(1, k / 0.7); st.position.lerpVectors(from, to, kk * kk).y += k < 0.7 ? 0 : Math.sin((k - 0.7) / 0.3 * Math.PI) * 0.025; });
         st.quaternion.setFromEuler(new THREE.Euler(0, Math.atan2(-toCam.x, -toCam.z), 0)); st.userData.body.rotation.set(0, 0, 0);
         // (it lands with weight: a thud, a puff of dust off the ground and a ring of the stone's star dust)
-        this.sparkles.shapes(to.clone().setY(-EYE + 0.01), 9, { main: 'puff', cols: [0xcbb595, 0xb8a27e] }, { size: 0.05, speed: 0.35, life: 0.8, extra: false });
-        this.sparkles.dust(to.clone().setY(-EYE + 0.03), 10, { color: this.stoneCols()[1], size: 0.018, radius: 0.08, life: 1 });
+        this.sparkles.shapes(to.clone().setY(-EYE + 0.05), 14, { main: 'puff', cols: [0xd6c4a2, 0xc2ad88] }, { size: 0.16, speed: 0.6, life: 1, extra: false });
+        this.sparkles.dust(to.clone().setY(-EYE + 0.08), 14, { color: this.stoneCols()[1], size: 0.045, radius: 0.18, life: 1.2 });
         if (!reduced) shake($('game'), 5, 180); hx.medium(); sfx('wobble', 0.25, 0.7);
         // it lands, and lights up: its spiral glows and a rune of light opens on the ground under it
         st.userData.glowK = 1; st.userData.hold = 0.8; st.userData.flash(2.5);
@@ -597,14 +597,16 @@ export class Encounter {
       }
       case 'burst':
         // caught: the rune flares, two ripples race out, and the stone bursts in a shower of light
-        this.bloomFrom(st, d * 1000);
+        // (the light floods the screen a moment after the burst, so you see the burst: owner, "more magic")
+        setTimeout(() => { if (this.group.parent) this.bloomFrom(st, d * 1000); }, 380);
         // (the sparkles in the stone's colour too: purple, blue or gold)
         { const [main, second] = { moon: [0x2fc4ff, 0xbfe8ff], star: [0xffb000, 0xfff2a8] }[this.stoneId] || [0x7a00ff, 0xffd966];
           st.userData.flash(6); this.sparkles.burst(st.position.clone().setY(st.position.y + 0.03), 30, main, 0.04, 0.9, 0.8); this.sparkles.burst(st.position.clone(), 16, second, 0.03, 0.7, 0.7);
           // (more magic, owner: embers and star dust in the stone's colours, and star dust drifting down after to settle)
-          const at = st.position.clone().setY(st.position.y + 0.04);
-          this.sparkles.embers(at, 22, { color: main, size: 0.03, spread: 0.12, rise: 0.5, life: 1.4 }); this.sparkles.dust(at, 26, { color: second, size: 0.022, radius: 0.22, life: 1.8 });
-          this.sparkles.shapes(at.clone().setY(at.y + 0.18), 22, { main: 'star', cols: [main, second, 0xffffff], extra: 'dot', extraCols: [second], extraSize: 0.6 }, { size: 0.028, speed: 0.35, life: 2.4, spread: 0.22, motion: 'settle' }); }
+          const at = st.position.clone().setY(st.position.y + 0.06);
+          this.sparkles.embers(at, 26, { color: main, size: 0.075, spread: 0.18, rise: 1.1, life: 1.4 }); this.sparkles.dust(at.clone().setY(at.y + 0.12), 30, { color: second, size: 0.055, radius: 0.4, life: 1.8 });
+          this.sparkles.burst(at, 18, second, 0.07, 1.6, 0.7);
+          this.sparkles.shapes(at.clone().setY(at.y + 0.4), 24, { main: 'star', cols: [main, second, 0xffffff], extra: 'dot', extraCols: [second], extraSize: 0.6 }, { size: 0.06, speed: 0.5, life: 2.4, spread: 0.3, motion: 'settle' }); }
         this.sparkles.burst(st.position.clone().setY(st.position.y + 0.05), 24, 0xffffff, 0.03, 1.2, 0.6);
         if (this.rg) { this.rg.userData.pulse(this.now); setTimeout(() => this.rg && this.rg.userData.pulse(this.now), 140); }
         await this.anim(d, k => { st.scale.setScalar((1 + (1 - Math.pow(1 - k, 3)) * 0.6) * (1 - k)); if (this.rg) this.rg.userData.k = 1.6 + 2.4 * Math.sin(Math.min(1, k * 1.6) * Math.PI / 2) * (1 - k); });

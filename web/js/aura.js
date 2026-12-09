@@ -21,13 +21,16 @@ const tex = (stops) => { const c = document.createElement('canvas'); c.width = c
 
 // ---------- weight (owner: "floating leaves", "rising gravel and stone", "give these animations some weight") ----------
 // Leaf and Stone Kikis get real little 3D things round them, lit like the Kiki, drawn in one go each (instanced):
-const BACK = -Math.PI / 2; // (round the sides and back, never across the face: Kiki faces +z)
-const at = (a, r) => [Math.cos(a) * r, Math.sin(a) * r * 0.9 - 0.1];
+// Everything keeps to the far side and the edges of the Kiki as you see it, never across it: in a catch it faces you,
+// so that is round its back; in a battle your own Kiki has its back to you, so there it is round its front. (view: the
+// direction to the camera, in the Kiki's own space, updated as it is drawn.)
+const back = view => Math.atan2(-view.z, -view.x);
+const at = (a, r) => [Math.cos(a) * r, Math.sin(a) * r * 0.9];
 let _leafGeo = null, _leafMat = null, _rockGeo = null, _rockMat = null;
 const _o = new THREE.Object3D(), _col = new THREE.Color();
 /** Floating leaves: each drifts back and forth round the Kiki's back on the air, rising and settling, rocking from side
  *  to side like a falling leaf (lifting a little at the end of each swing), and now and then flipping right over. */
-function leafSwarm(g, L, calm) {
+function leafSwarm(g, L, calm, view) {
   _leafGeo ||= (() => { const geo = leafGeometry(0.5, 0.8, 0xffffff, 0xf4ffe0, true, 0.6); geo.translate(0, 0, -0.5); return geo; })();
   _leafMat ||= kikiToon({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }, 0.15);
   const N = 12, mesh = new THREE.InstancedMesh(_leafGeo, _leafMat, N); mesh.frustumCulled = false; mesh.userData.noVortex = true; g.add(mesh);
@@ -35,7 +38,7 @@ function leafSwarm(g, L, calm) {
     s: 0.42 + Math.random() * 0.16, next: 1 + Math.random() * 8, flip: -1 }); mesh.setColorAt(i, _col.setHex(L.cols[i % L.cols.length])); }
   return (dt, t) => {
     for (let i = 0; i < N; i++) { const q = Q[i];
-      q.u += dt * calm * q.w; const rock = Math.sin(t * 2.2 * q.f + q.ph), a = BACK + q.side * (1.3 + Math.sin(q.u) * q.span), [x, z] = at(a, q.r + rock * 0.12); // (drifting to and fro by its side)
+      q.u += dt * calm * q.w; const rock = Math.sin(t * 2.2 * q.f + q.ph), a = back(view) + q.side * (1.3 + Math.sin(q.u) * q.span), [x, z] = at(a, q.r + rock * 0.12); // (drifting to and fro by its side)
       if (t > q.next && q.flip < 0) { q.flip = 0; q.next = t + 5 + Math.random() * 7; }
       let over = 0; if (q.flip >= 0) { q.flip += dt * calm / 0.9; const k = Math.min(1, q.flip); over = Math.PI * 2 * k * k * (3 - 2 * k); if (q.flip >= 1) q.flip = -1; }
       _o.position.set(x, q.y0 + Math.sin(t * 0.45 + q.ph) * 0.35 + 0.08 * rock * rock, z);
@@ -45,14 +48,14 @@ function leafSwarm(g, L, calm) {
 }
 /** Rising gravel and stones: each rests on the ground, then slowly lifts (slow to start, like something heavy), turning
  *  as it rises, hovers and bobs, then drops back down with a thud and a little bounce, kicking up a puff of dust. */
-function rockLift(g, L, calm) {
+function rockLift(g, L, calm, view) {
   _rockGeo ||= (() => { const geo = new THREE.IcosahedronGeometry(1, 0), p = geo.attributes.position, v = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const j = 0.72 + 0.5 * Math.abs(Math.sin(v.x * 12.9 + v.y * 78.2 + v.z * 37.7)); p.setXYZ(i, v.x * j, v.y * j * 0.8, v.z * j); } // (the same corner always moves the same way: no cracks)
     geo.computeVertexNormals(); return geo; })();
   _rockMat ||= kikiToon({ color: 0xffffff, flatShading: true }, 0.12);
   const N = 19, mesh = new THREE.InstancedMesh(_rockGeo, _rockMat, N); mesh.frustumCulled = false; mesh.userData.noVortex = true; g.add(mesh);
   const tones = [0xc9b08a, 0xa8916e, 0xd9c4a0, 0x8f7c62, ...L.cols], Q = [], puffs = [];
-  const rest = q => { q.state = 0; q.t = 0; q.wait = 0.6 + Math.random() * 2.8; const a = BACK + (Math.random() < 0.5 ? -1 : 1) * (0.85 + Math.random() * 1.05); [q.x, q.z] = at(a, 1.2 + Math.random() * 0.7); q.y = q.s * 0.55; };
+  const rest = q => { q.state = 0; q.t = 0; q.wait = 0.6 + Math.random() * 2.8; const a = back(view) + (Math.random() < 0.5 ? -1 : 1) * (0.85 + Math.random() * 1.05); [q.x, q.z] = at(a, 1.2 + Math.random() * 0.7); q.y = q.s * 0.55; };
   for (let i = 0; i < N; i++) { const big = i < 5, q = { s: big ? 0.2 + Math.random() * 0.12 : 0.07 + Math.random() * 0.05, big, rx: Math.random() * 6, ry: Math.random() * 6, spin: (big ? 0.5 : 1.6) * (0.5 + Math.random()) };
     rest(q); q.wait = Math.random() * 3; if (i % 2) { q.state = 1; q.t = Math.random() * 2; q.hy = 1; } Q.push(q); mesh.setColorAt(i, _col.setHex(tones[i % tones.length])); }
   const puff = (x, z, big) => puffs.push({ x, z, k: 0, n: big ? 7 : 4, big });
@@ -90,7 +93,9 @@ export function addAura(kiki, element, reduced = false) {
     fragmentShader: 'uniform sampler2D map; uniform vec3 color; uniform float opacity, ground, fade; varying vec2 vUv; varying float vY; void main(){ vec4 t = texture2D(map, vUv); vec3 c = clamp(color * t.rgb * t.a * opacity * smoothstep(ground, ground + fade, vY), 0., 1.); gl_FragColor = vec4(c, max(c.r, max(c.g, c.b))); }' })));
   halo.position.y = mid; halo.scale.setScalar(5.2); halo.renderOrder = -1; halo.userData.noVortex = true; g.add(halo); // (left as it is when a battle's defeat twists the Kiki)
   const hq = new THREE.Quaternion(), hv = new THREE.Vector3(), hs = new THREE.Vector3();
+  const view = { x: 0, z: 1 }, _cp = new THREE.Vector3();
   halo.onBeforeRender = (r, sc, cam) => {
+    g.worldToLocal(_cp.copy(cam.position)); const l = Math.hypot(_cp.x, _cp.z); if (l > 1e-3) { view.x = _cp.x / l; view.z = _cp.z / l; } // (where you are seeing it from)
     // face the camera, and know where the ground is (Kiki's feet) and how tall Kiki is, in the world
     g.getWorldQuaternion(hq); halo.quaternion.copy(hq.invert().multiply(cam.quaternion)); halo.updateMatrixWorld();
     kiki.getWorldPosition(hv); kiki.getWorldScale(hs); hu.ground.value = hv.y; hu.fade.value = BODY_H * 0.55 * hs.y;
@@ -116,7 +121,7 @@ export function addAura(kiki, element, reduced = false) {
   const n = Math.round(L.n * 1.5), P = [], kind = L.kind;
   const spawn = (i, fresh) => {
     // round the sides and back: never in front of the face (Kiki faces +z)
-    let a; do { a = Math.random() * Math.PI * 2; } while (Math.cos(a - Math.PI / 2) > 0.45 && Math.random() < 0.9);
+    let a; do { a = Math.random() * Math.PI * 2; } while (Math.cos(a) * view.x + Math.sin(a) * view.z > 0.45 && Math.random() < 0.9);
     const r = 1.05 + Math.random() * 0.45, base = new THREE.Color(L.cols[i % L.cols.length]);
     const low = kind === 'rise' || kind === 'bubble' || kind === 'grit';
     const p = { a, r, x: Math.cos(a) * r, z: Math.sin(a) * r * 0.9 - 0.1, y: low ? (fresh ? Math.random() * BODY_H : 0.15 + Math.random() * 0.45) : 0.3 + Math.random() * (BODY_H - 0.2),
@@ -132,7 +137,7 @@ export function addAura(kiki, element, reduced = false) {
   const pair = { rise: ['flame', 'dot'], bubble: ['bubble', 'star'], drift: ['leaf', 'dot'], crackle: ['bolt', 'star'], grit: ['shard', 'star'], orbit: ['star', 'moon'] }[kind];
   const solid = { leaf: true, shard: true }, lay = pair.map(k => pointLayer(g, elementShape(k), n, { solid: !!solid[k] })), cnt = [0, 0];
   const calm = reduced ? 0.35 : 1, c = new THREE.Color(), ws = new THREE.Vector3();
-  const leavesFloat = kind === 'drift' ? leafSwarm(g, L, calm) : null, rocks = kind === 'grit' ? rockLift(g, L, calm) : null;
+  const leavesFloat = kind === 'drift' ? leafSwarm(g, L, calm, view) : null, rocks = kind === 'grit' ? rockLift(g, L, calm, view) : null;
   const dust = rocks ? pointLayer(g, elementShape('dot'), 64, { solid: true }) : null;
   kiki.add(g);
   return {
@@ -182,7 +187,7 @@ export function addAura(kiki, element, reduced = false) {
             break;
         }
         // (round the front, fade out so nothing crosses the face)
-        const front = Math.max(0, p.z) / 1.2; fade *= 1 - Math.min(1, front * front * 1.6) * (Math.abs(p.x) < 0.7 ? 1 : 0.3);
+        const near = p.x * view.x + p.z * view.z, side = Math.abs(p.x * view.z - p.z * view.x), front = Math.max(0, near) / 1.2; fade *= 1 - Math.min(1, front * front * 1.6) * (side < 0.7 ? 1 : 0.3);
         if (fade <= 0.01) continue;
         lay[li].write(cnt[li]++, p.x, p.y, p.z, c, size * p.s * H * 1.7, fade, spin);
       }

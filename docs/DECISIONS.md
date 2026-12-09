@@ -1083,3 +1083,23 @@ wind: this is what's making it feel real".
   flowers sway from their base. They have weight: when a Kiki hops or moves its leaves and flames lag behind, swing
   back past and settle (a spring). A glowing mushroom Kiki's cap pulses.
 - The meadow's glowing mushrooms pulse, each clump at its own pace, caps and halo together (foliage.js).
+
+## 62. Every family its own moves; the catch, charged attacks and title with more magic and weight (owner)
+
+Owner: "do it all now": the catch portal and burst, charged attacks, the title screen, and each family's own moves.
+- Each of the 26 families has its own quick and charged move (moves.js), named (Flare Spin, Toasted Blaze, Solar Flare,
+  Bubble Burst, Blizzard Burst, Lily Splash, Rainbow Splash, Tidal Crash, Petal Storm, Acorn Barrage, Evergreen Gale,
+  Wildflower Whirl, Pinecone Pelt, Thunder Hug, Aurora Veil, Firefly Swarm, Static Cuddle, Rock Roll, Crystal Crash,
+  Sand Slam, Avalanche Roll, Dream Spiral, Moonlit Hex, Moonbeam Ray, Spore Spiral, Golden Spiral; and a quick move
+  each), with its own look on its element's moves: its own colours, and its own little shapes in the shot, the trail,
+  the charge-up and the impact (acorns and nuts, snow and stars, fireflies, crystal chips, sand puffs, spores…). The
+  charged move's name pops up when it is used (yours or the foe's) and is on the charge button; both are on the Kiki's
+  page.
+- Charged attacks with weight: a split-second freeze as it lands (hit-stop; a shorter one for quick attacks), and for a
+  second after, the move lingers on the foe in its shapes (it smoulders with embers, bubbles float off, sparks crackle,
+  leaves flutter down, pebbles drop, stars drift).
+- The catch: as the Kiki is pulled into the stone, its aura's shapes and the stone's star dust spiral in with it; the
+  stone lands with a thud, a puff of dust and a ring of star dust; caught, it bursts with embers and star dust in the
+  stone's colours (purple, blue, gold), then star dust drifts down and settles.
+- The title screen: embers rising slowly and star dust twinkling in the air, as in the meadow (fewer on a slow phone);
+  its glowing mushrooms pulse (section 61).

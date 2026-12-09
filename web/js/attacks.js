@@ -259,12 +259,13 @@ export function chargedAttack(scene, sparkles, fx, el, from, to, size, look = nu
   // it smoulders with rising embers, bubbles float off it, sparks crackle over it, leaves flutter down round it, pebbles
   // drop and bounce, stars drift off it
   const main = typeof L.fx === 'object' ? L.fx.main : (ELEMENT_FX[el] || ELEMENT_FX.Leaf).main, falls = main === 'leaf' || main === 'shard'; // (leaves and stones start up high and fall)
-  const linger = () => sparkles.shapes(to.clone().add(new THREE.Vector3((Math.random() - 0.5) * size * 0.9, (falls ? 0.6 + Math.random() * 0.6 : Math.random() * 0.7) * size, (Math.random() - 0.5) * size * 0.4)), 1, L.fx,
-    { size: size * 0.2, speed: 0.35, life: 0.9, extra: Math.random() < 0.3 });
+  const toCam = new THREE.Vector3(-to.x, 0, 5 - to.z).normalize(); // (on your side of the foe, so you see it over it)
+  const linger = () => sparkles.shapes(to.clone().add(new THREE.Vector3((Math.random() - 0.5) * size * 1.1, (falls ? 0.5 + Math.random() * 0.7 : -0.3 + Math.random() * 0.9) * size, 0)).addScaledVector(toCam, size * (0.35 + Math.random() * 0.3)), 1, L.fx,
+    { size: size * 0.32, speed: 0.35, life: 0.9, extra: Math.random() < 0.3 });
   return { impact: move.impact, update(dt) {
     t += dt; charge(t); move.step(t, dt);
     if (!hit && t >= move.impact) { hit = true; move.hit(); fx.shake(18, 650); fx.vibe([90, 30, 160, 40, 240]); }
-    if (hit && t < move.impact + 1.2 && Math.random() < dt * 22) linger();
+    if (hit && t < move.impact + 1.3) for (let n = Math.floor(dt * 34 + Math.random()); n > 0; n--) linger();
     if (t > move.end) { h.done(); return false; } return true;
   } };
 }
