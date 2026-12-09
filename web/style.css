@@ -286,6 +286,8 @@ body:has(#enc-hud:not([hidden])) #toasts { bottom: auto; top: calc(var(--sat) + 
 .outfits button.on { background: #fff27a; }
 .outfits img { width: 100%; display: block; }
 .big-explorer { width: min(60vw, 260px); display: block; margin: 0 auto; }
+.buddy-stage { width: min(88vw, 380px); height: min(80vw, 340px); margin: 0 auto; touch-action: pan-y; } /* (you and your buddy, live: ui.js buddyStage) */
+.buddy-stage canvas { width: 100%; height: 100%; display: block; }
 /* level up, evolve, stop */
 .celebrate { position: absolute; inset: 0; background: rgba(23, 10, 61, .88); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; text-align: center; }
 .celebrate h2 { margin: 0; font-family: 'Lilita One'; font-weight: 400; font-size: 56px; color: var(--sun); -webkit-text-stroke: 3px var(--navy); paint-order: stroke fill; text-shadow: 0 6px 0 var(--navy); animation: stampIn .35s cubic-bezier(.2,.9,.3,1); }
