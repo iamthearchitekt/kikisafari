@@ -1063,3 +1063,23 @@ explorer's picture (as it always did) with your buddy's picture at your side, ge
     bigger with spores floating up from their caps in their own colours (meadow.js magicAir).
 - The Portal Surge reminder (owner: "change notifications from 10 mins to 5"): sent 5 minutes before each surge, and
   it says so (netlify/functions/surge-reminder.mjs, server/push.mjs).
+
+## 61. Each element its own shapes; floating leaves, rising stones, living crowns (owner)
+
+Owner: "be elegant, whimsical and accurate", "they can't be all the same shape: sparks, embers and bubbles look
+different", "make sure these animations carry over into attacks", "floating leaves", "rising gravel and stone",
+"Kikis' head flames moving", "give these animations some weight", "mushrooms pulse, leaves on Kikis' heads sway in the
+wind: this is what's making it feel real".
+- Each element's aura particles have their own shape (art.js elementShape, ELEMENT_FX): Ember little flames cooling
+  from gold to red with tiny hot sparks; Water clear bubbles that swell and pop into a glint; Spark jagged zigzag
+  crackles and white flashes; Leaf golden pollen; Stone glints; Moon crescents and twinkling star dust.
+- Leaf Kikis: real 3D leaves (instanced) drifting to and fro by their sides, rocking like falling leaves and flipping
+  over now and then. Stone Kikis: real 3D stones and gravel lifting slowly off the ground, turning, hovering, then
+  dropping back with a thud, a little bounce and a puff of dust (aura.js leafSwarm, rockLift).
+- The same shapes fly out of attacks (Sparkles.shapes): the quick attacks' trails and hits, the charged moves (their
+  charge-up motes, trails and impacts) and the defeat burst.
+- Living crowns (art.js crownMotion), moved in the shader, no extra objects: leaves on Kikis' heads sway in the wind,
+  more towards their tips, with gusts and a flutter; head flames lick and flicker, their tips leaping; little trees and
+  flowers sway from their base. They have weight: when a Kiki hops or moves its leaves and flames lag behind, swing
+  back past and settle (a spring). A glowing mushroom Kiki's cap pulses.
+- The meadow's glowing mushrooms pulse, each clump at its own pace, caps and halo together (foliage.js).
