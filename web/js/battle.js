@@ -316,7 +316,7 @@ async function circleBattle(app, t, keepers, online) {
   const { result, battle } = await runBattle(app, { mine: team.map(k => R.fighter(k)), theirs: foes, title: t.name, time: 120 });
   writeBack(app, team, battle.sides[0]);
   if (result !== 'win') { if (team.some(k => R.hpOf(k) < R.battleStats(k).maxHp)) toast('Heal your Kikis with Herb Salves from your bag, then try again!', 3200); return; }
-  p.stats.wins = (p.stats.wins || 0) + 1; const ups = R.giveXp(p, 600); R.addItems(p, { stitch: 2 }, true); app.save(); app.did({ type: 'battle' });
+  p.stats.wins = (p.stats.wins || 0) + 1; const ups = R.giveXp(p, 600); R.addItems(p, { stitch: 2 }, true); toast(`+${R.giveCoins(p, R.COINS.win)} coins`, 2400); app.save(); app.did({ type: 'battle' });
   await levelUps(app, ups);
   await keep(app, t);
 }
@@ -340,8 +340,8 @@ async function raidBattle(app, t, raid) {
   writeBack(app, team, battle.sides[0]);
   if (result !== 'win') return toast('The boss went back through the portal. Heal up and try the next surge!', 3400);
   const tier = R.RAID_TIERS[raid.tier], bonus = p.keepers[t.id] ? 2 : 0;
-  p.raidsDone[raid.id] = 1; p.stats.raids = (p.stats.raids || 0) + 1; R.addItems(p, tier.items, true); const ups = R.giveXp(p, tier.xp); app.save(); app.did({ type: 'raid' });
-  toast(`Raid rewards: ${Object.entries(tier.items).map(([id, n]) => n + ' ' + (n > 1 ? R.ITEMS[id].plural : R.ITEMS[id].name)).join(', ')}`, 3400);
+  p.raidsDone[raid.id] = 1; p.stats.raids = (p.stats.raids || 0) + 1; R.addItems(p, tier.items, true); const ups = R.giveXp(p, tier.xp), coins = R.giveCoins(p, R.COINS.raid); app.save(); app.did({ type: 'raid' });
+  toast(`Raid rewards: ${coins} coins, ${Object.entries(tier.items).map(([id, n]) => n + ' ' + (n > 1 ? R.ITEMS[id].plural : R.ITEMS[id].name)).join(', ')}`, 3400);
   await levelUps(app, ups);
   await guide(`You beat the boss! It's weak now. Catch it before it slips back through the portal. You have <b>${tier.stones + bonus} Raid Stones</b>${bonus ? ' (2 extra because your Kiki keeps this circle)' : ''}.`, [['ok', 'Catch it!']]);
   app.raidCatch(raid, tier.stones + bonus);

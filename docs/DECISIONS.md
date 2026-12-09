@@ -986,3 +986,28 @@ agreed ("sounds great"), shown as pictures, then "push it".
 - Stone colours (owner: "make the color burst of the catch correspond to the Moon, Star, Rune Stone colors, so the
   purple is the Rune Stone's, blue and yellowish for the other two"): the light that swells out of the stone and the
   burst's sparkles are purple for a Rune Stone, sky blue for a Moon Stone and gold for a Star Stone.
+
+## 56. Reach, walking, eggs, tips, Nico Sass, your buddy beside you, coins (owner)
+
+- Reach (owner: "the ring is not extending quite far enough, I need more chances to capture more Kikis, let's increase
+  the circumference by 30%"): ACTION 40 → 52 m: the ring on the map and the reach for Kikis, supply stops and circles.
+  Measured with real map data at three places: about 2.3–2.7 Kikis in reach on average before, 2.9–3.7 now.
+- Supply stop (owner: "the spin of the shop rune causes the edges to show a screen beneath when it vibrates", then "I
+  liked the animation"): the shake is unchanged; a copy of the stop's purple sits behind the screen while it spins.
+- Walking (owner: "make the walking challenges easier by half", "halve the eggs' walking distances"): the walking task
+  is 0.5 km (was 1), the story chapter's 1 km (was 2), buddy Fluff every 0.5 / 1.5 / 2.5 km (were 1 / 3 / 5), the
+  Wanderer and Best Buddies medals 5 / 50 / 500 km (were 10 / 100 / 1000). Eggs keep their three types (colours, what
+  hatches, rewards) but hatch after half the distance, 1 / 2.5 / 5 km, and are called that (rules.js eggWalk).
+- A tip of the day on the title screen (owner: "a daily tip that rotates, with the watch your surroundings warning as
+  just one of the tips"): 15 tips, one a day, the same for everyone that day.
+- Nico Sass (owner: "rename Ranger Rue to Nico Sass, pale skinned with black hair and a black punky outfit", "black
+  ponytail please"; red lipstick was tried and removed): the guide is now Nico Sass everywhere, pale, with a black
+  ponytail, a black tee, a black skirt and black boots.
+- Your buddy beside you (owner: "when you have a buddy Kiki, show them next to you when you click on your guy in the
+  menu, like Pokemon GO does"): the explorer screen is a live scene of you with your buddy at your side, bobbing and
+  fidgeting; drag to turn you both. No buddy, no change.
+- Coins (owner: "I can't seem to earn any money in the game to buy stuff from the shop"; plan agreed: "push this with
+  the coins plan"): besides keeping circles and medals, coins now come from everyday play (rules.js COINS): 2 a catch
+  (+10 for the first catch of the day), 1 a supply stop, 10 a hatch, 5 a task (+50 for a full stamp card), 15 a battle
+  won, 40 a raid won: about 80 on an ordinary day. Each shows where you earn it (the caught screen, the stop's loot, the
+  hatch, a message after a task or a battle).

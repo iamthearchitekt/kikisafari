@@ -455,5 +455,11 @@ test('a Kiki keeps its kind for the session, even when its habitat, weather or t
   assert.ok(a.length > 0);
   for (const x of b) { const y = a.find(z => z.id === x.id); if (y) assert.equal(x.variant.id, y.variant.id, x.id); }
 });
+test('coins for everyday play (owner: "I can\'t seem to earn any money")', () => {
+  const p = R.newSave(); assert.equal(p.coins || 0, 0);
+  R.giveCoins(p, R.COINS.catch + R.COINS.firstCatch); R.giveCoins(p, R.COINS.stop); R.giveCoins(p, R.COINS.hatch); R.giveCoins(p, R.COINS.win);
+  assert.equal(p.coins, 2 + 10 + 1 + 10 + 15);
+  assert.ok(R.SHOP.some(it => it.price <= 60), 'a day of play buys something');
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

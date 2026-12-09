@@ -112,10 +112,10 @@ export function hatchShow(app, egg) {
   return new Promise(res => {
     const p = app.progress, L = R.levelOf(p.xp), rec = R.hatchKiki(egg, L, C.sysRng), v = C.variant(egg.sp), first = !p.caught[egg.sp];
     const k = R.addKiki(p, rec, now(), 'Hatched from a ' + R.eggWalk(egg.km) + ' km egg'); p.stats.hatched++;
-    const rw = R.EGG_REWARD[egg.km]; p.sprouts += rw.sprouts; p.fluff[R.familyOf(egg.sp)] = (p.fluff[R.familyOf(egg.sp)] || 0) + rw.fluff;
+    const rw = R.EGG_REWARD[egg.km], coins = R.giveCoins(p, R.COINS.hatch); p.sprouts += rw.sprouts; p.fluff[R.familyOf(egg.sp)] = (p.fluff[R.familyOf(egg.sp)] || 0) + rw.fluff;
     const ups = R.giveXp(p, rw.xp + (first ? R.XP.newSpecies : 0)); app.save();
     const el = document.createElement('div'); el.className = 'celebrate hatch';
-    el.innerHTML = `<div class="hatch-mist"></div><h2 style="font-size:40px">Oh?</h2><div class="hatch-stage"><div class="hatch-disc"></div></div><div class="hatch-info" style="visibility:hidden"><div class="lines sticker"><div class="got" style="justify-content:center;font-family:Lilita One;font-size:24px">${esc(v.name)}${first ? ' <span class="new-chip">NEW</span>' : ''}</div><div class="got" style="justify-content:center">${elChip(v.element)} POWER ${R.power(k)}</div><div class="got" style="justify-content:center;gap:14px;font-size:16px"><span>+${rw.xp + (first ? R.XP.newSpecies : 0)} XP</span><span>+${rw.sprouts} Sprouts</span><span>+${rw.fluff} ${R.fluffName(R.familyOf(egg.sp))}</span></div></div><button class="pill play" style="font-size:28px;padding:8px 40px 12px">Hello!</button></div>`;
+    el.innerHTML = `<div class="hatch-mist"></div><h2 style="font-size:40px">Oh?</h2><div class="hatch-stage"><div class="hatch-disc"></div></div><div class="hatch-info" style="visibility:hidden"><div class="lines sticker"><div class="got" style="justify-content:center;font-family:Lilita One;font-size:24px">${esc(v.name)}${first ? ' <span class="new-chip">NEW</span>' : ''}</div><div class="got" style="justify-content:center">${elChip(v.element)} POWER ${R.power(k)}</div><div class="got" style="justify-content:center;gap:14px;font-size:16px"><span>+${rw.xp + (first ? R.XP.newSpecies : 0)} XP</span><span>+${rw.sprouts} Sprouts</span><span><i class="coin"></i> +${coins}</span><span>+${rw.fluff} ${R.fluffName(R.familyOf(egg.sp))}</span></div></div><button class="pill play" style="font-size:28px;padding:8px 40px 12px">Hello!</button></div>`;
     $('overlay').appendChild(el); sfx('wobble', 0.4);
     // The hatch in the purple light (owner: "let's also use those shaders to enhance the hatching sequences"): the glowing
     // rune from under the Rune Stone lies under the egg and lights up as it starts to shake, each wobble sending a ripple
@@ -204,7 +204,7 @@ export function openTasks(app) {
         <div class="d">Reward: ${esc(rewardText(ch.reward))}</div>${R.chapterReady(p) ? '<div class="row" style="margin-top:8px"><button class="pill small sky" data-chapter>Finish chapter</button></div>' : ''}</div>`
         : '<div class="sticker story"><div class="t">The story is complete!</div><p class="d">The Golden Spiral Kiki trusts you. More chapters are coming.</p></div>'}`;
     s.root.querySelectorAll('[data-claim]').forEach(b => b.onclick = async () => {
-      const c = R.claimTask(p, +b.dataset.claim, now()); if (!c) return; app.save(); sfx('pickup', 0.5); hx.success();
+      const c = R.claimTask(p, +b.dataset.claim, now()); if (!c) return; const coins = R.giveCoins(p, R.COINS.task + (c.card ? R.COINS.card : 0)); app.save(); sfx('pickup', 0.5); hx.success(); toast(`+${coins} coins`, 2000);
       if (c.stamp) toast(c.card ? 'Stamp card complete!' : `Stamp ${p.stamps.n} of 7!`, 2500);
       did(app, { type: 'none' });
       s.close(); await giveReward(app, c.reward);

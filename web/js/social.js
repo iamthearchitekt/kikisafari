@@ -203,7 +203,7 @@ async function leagueBattle(app, id, after) {
   const { result } = await runBattle(app, { mine: team.map(k => R.fighter(k, { full: true })), theirs: opp.team.map((k, i) => R.fighter({ uid: -1 - i, ...k }, { full: true })), title: `${LEAGUES.find(l => l[0] === id)[1]} · vs ${opp.name}`, time: 120 });
   const win = result === 'win';
   try { const r = await app.online.leagueResult(win); toast(`${win ? 'You won!' : 'You lost this one.'} Rating ${r}`, 3000); } catch (e) {}
-  if (win) { p.stats.wins = (p.stats.wins || 0) + 1; const ups = R.giveXp(p, 400); app.save(); app.did({ type: 'battle' }); await levelUps(app, ups); }
+  if (win) { p.stats.wins = (p.stats.wins || 0) + 1; const ups = R.giveXp(p, 400); toast(`+${R.giveCoins(p, R.COINS.win)} coins`, 2400); app.save(); app.did({ type: 'battle' }); await levelUps(app, ups); }
   after();
 }
 const guide = (app, html) => import('./ui.js').then(({ guide }) => guide(html, [['ok', "Let's go!"]]));

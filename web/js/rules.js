@@ -582,7 +582,11 @@ MEDALS.push({ id: 'battler', name: 'Champion', what: 'battles won', get: p => p.
 export const bagMax = p => p.bagMax || BAG_MAX;
 export const kikiMax = p => p.kikiMax || KIKI_MAX;
 export const SPACE_MAX = 500;
-/** Coins: from keeping Rune Circles (1 per 10 minutes, up to 50 a day) and from medals. */
+/** Coins: from keeping Rune Circles (1 per 10 minutes, up to 50 a day), from medals, and from everyday play (owner: "I can't
+ *  seem to earn any money in the game to buy stuff from the shop"; plan agreed): a catch, your first catch of the day, a
+ *  supply stop, a hatch, a task, a full stamp card, a battle won and a raid won. About 80 on an ordinary day. */
+export const COINS = { catch: 2, firstCatch: 10, stop: 1, hatch: 10, task: 5, card: 50, win: 15, raid: 40 };
+export const giveCoins = (p, n) => { p.coins = (p.coins || 0) + n; return n; };
 export const MEDAL_COINS = [0, 10, 25, 50];
 export function keeperCoins(p, since, now) {
   const day = dayKey(now); if (p.coinDay !== day) { p.coinDay = day; p.coinsToday = 0; }

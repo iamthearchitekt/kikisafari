@@ -555,7 +555,7 @@ export function stopPanel(app, t) {
     let xp = R.XP.stop + (first ? R.XP.newStop : 0), lines = [];
     const d = R.daily(p, 'stop', now2);
     if (d) { xp += d.xp; if (d.items) { const extra = R.addItems(p, d.items); for (const [id, n] of Object.entries(extra)) got[id] = (got[id] || 0) + n; } lines.push(d.bonus ? `7-day streak bonus! +${d.xp} XP` : `First stop today (day ${d.day} of 7) +${d.xp} XP`); }
-    p.stops[t.id] = now2; p.visited[t.id] = 1; p.stats.stops++;
+    p.stops[t.id] = now2; p.visited[t.id] = 1; p.stats.stops++; lines.push(`+${R.giveCoins(p, R.COINS.stop)} coin`);
     const egg = Math.random() < 0.3 ? R.newEgg(p) : null, task = R.giveTask(p, t.id, now2);
     if (Math.random() < 0.25) { const g = R.addItems(p, { gift: 1 }); if (g.gift) got.gift = (got.gift || 0) + 1; }
     if (egg) lines.push(`A ${R.eggWalk(egg.km)} km egg! Put it in a nest from the menu.`);

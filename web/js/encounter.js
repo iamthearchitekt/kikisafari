@@ -501,7 +501,7 @@ export class Encounter {
       if ((this.mods.xp || 1) > 1) { const extra = rw.xpTotal * (this.mods.xp - 1); rw.xp.push([`Event bonus ×${this.mods.xp}`, extra]); rw.xpTotal += extra; }
       const d = R.daily(p, 'catch', now); if (d) { rw.xp.push([d.bonus ? '7-day catch streak!' : `First catch today (day ${d.day})`, d.xp]); rw.xpTotal += d.xp; rw.sprouts += d.sprouts; }
       this.kikiRec = R.addKiki(p, this.rec, now, app.placeName ? app.placeName() : '');
-      p.sprouts += rw.sprouts; p.fluff[rw.family] = (p.fluff[rw.family] || 0) + rw.fluff;
+      p.sprouts += rw.sprouts; p.fluff[rw.family] = (p.fluff[rw.family] || 0) + rw.fluff; rw.coins = R.giveCoins(p, R.COINS.catch + (d ? R.COINS.firstCatch : 0));
       this.ups = R.giveXp(p, rw.xpTotal);
       if (!this.starter && !this.reward) R.markGone(p, this.thing.id, now);
       app.save(); if (app.did) app.did({ type: 'catch', el: this.v.element });
@@ -639,7 +639,7 @@ export class Encounter {
         <div class="vsub hide">${sub}</div></div>
       <div class="rv-space"></div><div class="kiki"></div>
       <div class="rv-bottom"><div class="sticker reward hide">${rw.xp.map(([label, amount]) => `<div class="ln">${label} <span>+${amount}</span></div>`).join('')}<div class="tot">+0 XP</div>
-        <div class="extra"><span>+${rw.sprouts} Sprouts</span><span>+${rw.fluff} ${R.fluffName(rw.family)}</span></div></div>
+        <div class="extra"><span>+${rw.sprouts} Sprouts</span><span>+${rw.fluff} ${R.fluffName(rw.family)}</span>${rw.coins ? `<span><i class="coin"></i> +${rw.coins}</span>` : ''}</div></div>
         <button type="button" class="pill play keep hide">Keep playing</button></div>`;
     if (bloom) $('overlay').insertBefore(el, bloom); else $('overlay').appendChild(el);
     $('enc-hud').hidden = true;
