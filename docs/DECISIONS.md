@@ -1103,3 +1103,11 @@ Owner: "do it all now": the catch portal and burst, charged attacks, the title s
   stone's colours (purple, blue, gold), then star dust drifts down and settles.
 - The title screen: embers rising slowly and star dust twinkling in the air, as in the meadow (fewer on a slow phone);
   its glowing mushrooms pulse (section 61).
+
+## 65. A Share button on the title screen (owner)
+
+Owner: "add a share button that links the game so you can share with your friends", "make it like a small button on
+the main page". Next to ⚙ Settings under Play: **↗ Share** opens the phone's share sheet (Messages, WhatsApp…) with
+the game's link and "Come catch Kikis with me in KIKI SAFARI!" (plus your friend code when you're signed in online);
+with no share sheet, the link is copied. A shared link shows a card in chats: the title, a line about the game and a
+picture (assets/share.jpg: the meadow and Kiki with the logo).

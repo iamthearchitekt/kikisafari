@@ -96,6 +96,17 @@ const TIPS = [
 ];
 { const d = new Date(), day = Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5); $('title-tip').textContent = TIPS[day % TIPS.length]; }
 $('title-settings').onclick = () => { unlockAudio(); sfx('button', 0.35); hx.light(); openSettings(app, { fromTitle: true }); };
+// Share the game (owner: "add a share button that links the game so you can share with your friends", "make it a small
+// button on the main page"): the phone's share sheet with the game's link (and your friend code, if you're online), or,
+// with no share sheet, the link copied.
+$('title-share').onclick = async () => {
+  unlockAudio(); sfx('button', 0.35); hx.light();
+  const url = location.origin + location.pathname.replace(/index\.html$/, ''), code = app.online && app.online.player && app.online.player.friend_code;
+  const text = `Come catch Kikis with me in KIKI SAFARI! 🌀${code ? ` My friend code is ${code}.` : ''}`;
+  if (navigator.share) { try { await navigator.share({ title: 'KIKI SAFARI', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const btn = $('title-share'), say = t => { btn.textContent = t; setTimeout(() => { btn.textContent = '↗ Share'; }, 2200); };
+  try { await navigator.clipboard.writeText(`${text} ${url}`); say('✓ Link copied'); } catch (e) { prompt('Copy this link for your friends:', url); }
+};
 // Music. Browsers (iPhone Safari above all) won't play any sound until the player touches the screen, so the music
 // for the current screen is queued now and starts with the very first touch anywhere. iPhone also pauses the game's
 // sound when you leave the app; the first touch after coming back starts it again.
