@@ -100,7 +100,7 @@ Supabase SQL editor to set up a fresh project; anonymous sign-ins must be on). P
 in `netlify/functions`, deployed with the site, with nothing to configure. **Coins and the Shop (Phase 5)** are in the
 menu; music, battery saver, km or miles and the privacy page are in Settings.
 
-Run the web tests with `node web/test/core.test.mjs` (game rules) and `node web/test/push.test.mjs` (push server).
+Run the web tests with `node web/test/core.test.mjs` (game rules), `node web/test/push.test.mjs` (push server) and `node web/test/pvp.test.mjs` (live battles).
 `node web/test/online.live.mjs` plays two pretend players against the live Supabase project and deletes them after.
 
 ## Open it (Windows)

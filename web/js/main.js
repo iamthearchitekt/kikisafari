@@ -102,6 +102,12 @@ $('title-settings').onclick = () => { unlockAudio(); sfx('button', 0.35); hx.lig
 playMusic('title');
 const wakeAudio = () => { if (audioRunning() && musicName() === null) return; unlockAudio(); playMusic(musicName()); };
 for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) addEventListener(ev, wakeAudio, { capture: true, passive: true });
+// A live battle invite (pvp.js): the notification opens ./?pvp=<id>&league=<league>, or, with the game already open, the
+// service worker passes the link on. The battle starts once you're in the game (from the title screen: after Play).
+const openInvite = url => { try { const q = new URL(url, location.href).searchParams, id = q.get('pvp'); if (!id) return;
+  const v = { id, league: q.get('league') || 'open' }; if (app.started) import('./pvp.js').then(m => m.joinLive(app, v.id, v.league)); else { app.pendingPvp = v; const tip = $('title-tip'); if (tip && !$('title').hidden) { tip.textContent = '⚔️ A live battle is waiting for you: tap Play to join!'; tip.hidden = false; } else toast('A live battle is waiting: tap Play to join!', 4000); } } catch (e) {} };
+if (new URLSearchParams(location.search).get('pvp')) { openInvite(location.href); history.replaceState(null, '', location.pathname); }
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.open) openInvite(e.data.open); });
 $('play').onclick = () => {
   unlockAudio(); sfx('button', 0.4); hx.light();
   if (localStorage.getItem('kiki-perms') === 'asked') startSensors(); else { $('perms').hidden = false; }
@@ -164,6 +170,7 @@ function startSensors() {
     if (ori !== 'granted') toast("No motion access: the map won't turn with you. Drag to turn it.", 4200);
     runTutorial(app); playMusic('map'); app.started = true;
     connect(app); // online features (Phase 4); the game works without them
+    if (app.pendingPvp) { const v = app.pendingPvp; app.pendingPvp = null; setTimeout(() => import('./pvp.js').then(m => m.joinLive(app, v.id, v.league)), 1200); } // (opened from a live battle invite)
   });
   const wx = () => { if (app.loc.fix) loadWeather(app); };
   setTimeout(wx, 3000); if (!app.wxTimer) app.wxTimer = setInterval(wx, 10 * 60e3);

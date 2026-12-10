@@ -515,3 +515,10 @@ body:has(.battle) .pop { top: auto; bottom: calc(var(--sab) + 150px); font-size:
 .evolve-screen .ev-banner.hide { opacity: 0; transform: translateY(24px); pointer-events: none; }
 .evolve-screen .ev-title { font-family: 'Lilita One'; font-size: 42px; color: #ffd84a; -webkit-text-stroke: 3px var(--navy); paint-order: stroke fill; text-shadow: 0 5px 0 rgba(24, 35, 122, .55); }
 .evolve-screen .ev-line { padding: 10px 18px; font-size: 19px; text-align: center; max-width: 92%; }
+/* Live battles (pvp.js): waiting for an explorer, and the countdown */
+.pvp-wait { display: grid; place-items: center; height: 70px; }
+.pvp-wait .spin { width: 46px; height: 46px; border-radius: 50%; border: 6px solid rgba(122, 0, 255, 0.18); border-top-color: #7a00ff; animation: pvpSpin 0.9s linear infinite; }
+@keyframes pvpSpin { to { transform: rotate(360deg); } }
+.pvp-count { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; text-align: center; background: rgba(20, 8, 40, 0.55); color: #fff; pointer-events: none; }
+.pvp-count small { display: block; font: 700 22px 'Baloo 2', sans-serif; opacity: 0.9; }
+.pvp-count b { display: block; font: 400 110px 'Lilita One', sans-serif; line-height: 1; text-shadow: 0 6px 0 #7a00ff, 0 0 30px rgba(255, 255, 255, 0.6); }

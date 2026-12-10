@@ -14,14 +14,15 @@ async function vapid(store, webpush) {
   if (!v) { v = webpush.generateVAPIDKeys(); await store.setJSON('vapid', v); }
   return v;
 }
-async function asPlayer(fetchFn, auth, fn, args) {
+export async function asPlayer(fetchFn, auth, fn, args) {
   if (!auth || !/^Bearer /.test(auth)) throw new Error('sign in first');
   const r = await fetchFn(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: auth, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
   const j = await r.json().catch(() => null); if (!r.ok) throw new Error((j && j.message) || 'not allowed'); return j;
 }
-async function send(store, webpush, site, id, sub, msg) {
+/** Send one notification (msg: { title, body, url?, ttl? seconds }); a dead subscription is forgotten. */
+export async function send(store, webpush, site, id, sub, msg) {
   const v = await vapid(store, webpush);
-  try { await webpush.sendNotification(sub.subscription, JSON.stringify({ ...msg, url: './' }), { TTL: 3600, vapidDetails: { subject: site || 'https://kiki-safari.netlify.app', publicKey: v.publicKey, privateKey: v.privateKey } }); return true; }
+  try { await webpush.sendNotification(sub.subscription, JSON.stringify({ title: msg.title, body: msg.body, url: msg.url || './' }), { TTL: msg.ttl || 3600, vapidDetails: { subject: site || 'https://kiki-safari.netlify.app', publicKey: v.publicKey, privateKey: v.privateKey } }); return true; }
   catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await store.delete('sub/' + id); return false; } // gone: forget it
 }
 export async function handlePush(req, { store, webpush, site, fetchFn = fetch }) {
@@ -35,8 +36,14 @@ export async function handlePush(req, { store, webpush, site, fetchFn = fetch })
       if (!body.subscription) { await store.delete('sub/' + id); return json({ ok: true, off: true }); }
       const ep = body.subscription && body.subscription.endpoint;
       if (typeof ep !== 'string' || !ep.startsWith('https://') || ep.length > 1000) return json({ error: 'bad subscription' }, 400);
-      await store.setJSON('sub/' + id, { subscription: body.subscription, surge: body.surge !== false, at: Date.now() });
+      await store.setJSON('sub/' + id, { subscription: body.subscription, surge: body.surge !== false, league: body.league !== false, at: Date.now() });
       return json({ ok: true });
+    }
+    if (path === 'prefs') { // (Live battle invites on or off)
+      const id = await asPlayer(fetchFn, auth, 'kiki_whoami', {}), sub = await store.get('sub/' + id, { type: 'json' });
+      if (!sub) return json({ error: 'notifications are off' }, 400);
+      if ('league' in body) sub.league = body.league !== false; if ('surge' in body) sub.surge = body.surge !== false;
+      await store.setJSON('sub/' + id, sub); return json({ ok: true, league: sub.league !== false, surge: sub.surge !== false });
     }
     if (path === 'notify') {
       if (!MESSAGES[body.kind] || body.kind === 'surge') return json({ error: 'unknown kind' }, 400);

@@ -503,6 +503,14 @@ export class Battle {
     return this.hit(0, CHARGED.power, true);
   }
   dodge() { if (this.done) return []; this.dodgeT = this.t; return [{ type: 'dodge' }]; }
+  /** Live battles (pvp.js): a move by the other player, who is side 1 here. Their charged one is shown coming first
+   *  ("!"), as with the game's own foes, so you can dodge it. */
+  remote(kind) {
+    if (this.done) return [];
+    if (kind === 'quick') return this.hit(1, QUICK.power, false);
+    if (kind === 'charged' && !this.tele) { this.tele = { left: 1.1 }; return [{ type: 'telegraph', left: 1.1 }]; }
+    return [];
+  }
   /** Co-op raids: the boss's HP comes from everyone's damage on the server. */
   setHp(side, hp) {
     const f = side ? this.them : this.me; if (this.done || !f) return [];

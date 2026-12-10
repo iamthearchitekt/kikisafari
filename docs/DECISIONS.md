@@ -1103,3 +1103,23 @@ Owner: "do it all now": the catch portal and burst, charged attacks, the title s
   stone's colours (purple, blue, gold), then star dust drifts down and settles.
 - The title screen: embers rising slowly and star dust twinkling in the air, as in the meadow (fewer on a slow phone);
   its glowing mushrooms pulse (section 61).
+
+## 64. Live league battles, with invites (owner)
+
+Owner: "send notifications for league battles so players can play PvP". League battles were against other explorers'
+saved teams, played by the game, so there was nobody to notify. Now each league with a team has **⚔️ Live battle**:
+- It battles an explorer already waiting in that league, or waits up to 2 minutes while other players get a
+  notification: "⚔️ Tess wants a live battle! Sprout League: tap to join them now." Tapping it opens the game into that
+  battle (./?pvp=<id>&league=<league>; from the title screen the tip line says a battle's waiting, then Play; with
+  the game open, the service worker passes the link on). No team for that league yet: pick one, then you're in.
+- A 3-2-1 countdown so both start together; then both tap and swipe as usual. The other player's charged move shows
+  its "!" first so you can dodge it. Each phone judges its own Kikis' HP (with its own dodges); the other phone shows
+  that. Someone who leaves or goes quiet for 20 s loses. A win: coins and XP like a league win, and "Live battles
+  won" on the Leagues screen. The ladder rating stays with the battles against saved teams (changing it would need a
+  database change).
+- No spam: someone waiting calls for players at most every 5 minutes; each player is invited at most every 20
+  minutes; an invite lasts 2 minutes. Settings ▸ Online account ▸ "Live battle invites" turns them off (on by default).
+- Server: server/pvp.mjs as a Netlify Function next to the push server (Netlify Blobs; the player's own Supabase
+  sign-in says who they are), so it deploys with the site. It holds moves to the game's pace (a quick move at most
+  every 0.4 s; a charged one only with the energy for it; nothing before the countdown ends). Tests: web/test/pvp.test.mjs;
+  two pretend players battled live in two browsers, both phones showing the same HP.
