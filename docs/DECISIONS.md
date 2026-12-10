@@ -1151,5 +1151,6 @@ picture (assets/share.jpg: the meadow and Kiki with the logo).
   fading if you stop, and ending in a rising sparkle when you throw (services.js spinSound). Sound off: silent.
 - Owner: "add game music to the attunement sequence", "low". The Spiral Rite has its own calm track (no drums) at its
   tempo, 84, started in step with its rings, quietly (about 7 dB under the map's music); the map's music comes back
-  after (music.js 'rite').
+  after (music.js 'rite'). Owner: "keep the music consistent across the game, the attunement music can be there for the
+  spin also": the same music, as quietly, plays while a supply stop spins and its loot comes out; then the map's again.
 - Owner: "turn the yay and awww down": the voice clips at 40% of before.

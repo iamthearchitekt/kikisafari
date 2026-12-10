@@ -7,7 +7,7 @@ import * as R from './rules.js';
 import { makeKiki, KikiMotion, vortexify, dropShapes, kikiLights, portrait, OUTFITS, SKINS, Sparkles, makeExplorer, lookOf, encodeLook, BEARDS, HATS, HAIR_COLORS, CLOTHES, SEXES, SHIRTS, LEGWEAR, HAIRDOS, HAIR_FOR, SHOES, SHOE_COLORS, SHADES, FRAMES, LENSES, loadExplorerKit, preloadExplorer, explorerReady, forgetExplorerPortraits } from './art.js';
 import { $, vibe, toast, panel, hx, sfx, voice, settings, reducedMotion, wait, fmtDist, fmtKm, noteFrame } from './services.js';
 import { openShop, openPrivacy } from './shop.js';
-import { setMusic } from './music.js';
+import { setMusic, playMusic, musicName } from './music.js';
 import { saveArea, forgetArea } from './tiles.js';
 import { stopClimax, makeFx } from './stopfx.js';
 import { premium, light } from './lux.js';
@@ -533,8 +533,13 @@ export function stopPanel(app, t) {
     const ups = R.giveXp(p, xp); app.save(); app.refreshHud(); // (saved straight away, even if the screen is closed mid-spin)
     s.q('.hint-line').textContent = '';
     // the long spin, the ultraviolet vortex winding up and the climax (stopfx.js); the loot bursts out at the peak
+    // (with the Spiral Rite's music, quiet, as in the rite: owner, "keep the music consistent across the game, the
+    // attunement music can be there for the spin also"; the map's music comes back after)
+    const back = musicName() === 'rite' ? 'map' : musicName() || 'map', restore = () => { if (musicName() === 'rite') playMusic(back); };
+    playMusic('rite', { vol: 0.19 });
     await new Promise(res => stopClimax(s.root, disc, { dir, reduced: reducedMotion(), onClimax: res }));
-    if (!s.root.isConnected) return;
+    if (!s.root.isConnected) return restore();
+    setTimeout(restore, 4500);
     sfx('pickup', 0.55); setTimeout(() => disc.classList.add('used'), 3200); // glows a while, then rests
     const full = Object.values(got).reduce((a, n) => a + n, 0) < Object.values(roll).reduce((a, n) => a + n, 0);
     const r = disc.getBoundingClientRect();
