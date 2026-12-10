@@ -1142,3 +1142,14 @@ the main page". Next to ⚙ Settings under Play: **↗ Share** opens the phone's
 the game's link and "Come catch Kikis with me in KIKI SAFARI!" (plus your friend code when you're signed in online);
 with no share sheet, the link is copied. A shared link shows a card in chats: the title, a line about the game and a
 picture (assets/share.jpg: the meadow and Kiki with the logo).
+
+## 66. A magical sound while you spin the stone; music for the Spiral Rite; quieter voices (owner)
+
+- Owner: "if the player is spinning a rune stone before throwing, play a magical sound that endures the spin". Once a
+  spin counts (the stone sparkles), a soft glowing hum (a chord with a gentle shimmer and a breath of air) with little
+  chimes twinkling over it plays for as long as you keep spinning: brighter and a little higher the faster you spin,
+  fading if you stop, and ending in a rising sparkle when you throw (services.js spinSound). Sound off: silent.
+- Owner: "add game music to the attunement sequence", "low". The Spiral Rite has its own calm track (no drums) at its
+  tempo, 84, started in step with its rings, quietly (about 7 dB under the map's music); the map's music comes back
+  after (music.js 'rite').
+- Owner: "turn the yay and awww down": the voice clips at 40% of before.

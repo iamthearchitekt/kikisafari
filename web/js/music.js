@@ -12,6 +12,9 @@ const TRACKS = {
   encounter: { bpm: 118, root: 65, scale: [0, 2, 4, 5, 7, 9, 11], chords: [0, 5, 3, 4], lead: 'square', hat: 2, kick: true, pad: false, arp: 'up', seed: 37 },
   battle: { bpm: 140, root: 57, scale: [0, 2, 3, 5, 7, 8, 10], chords: [0, 5, 6, 4], lead: 'square', hat: 1, kick: true, pad: false, arp: 'pump', seed: 41 },
   raid: { bpm: 152, root: 62, scale: [0, 2, 3, 5, 7, 8, 10], chords: [0, 5, 6, 4], lead: 'sawtooth', hat: 1, kick: true, pad: true, arp: 'pump', seed: 53 },
+  // the Spiral Rite (owner: "add game music to the attunement sequence", "low"): calm and mystical, no drums, at the
+  // rite's own tempo (84) and started in step with its rings, quietly under its beat
+  rite: { bpm: 84, root: 62, scale: [0, 2, 4, 6, 7, 9, 11], chords: [0, 5, 3, 4], lead: 'triangle', hat: 0, kick: false, pad: true, arp: 'up', seed: 61 },
 };
 /** An 8-bar melody: a motif in bars 1–2, answered and varied, ending home. Notes are scale steps (or null for rests). */
 function compose(t) {
@@ -55,8 +58,9 @@ function tick() {
     nextT += sd; step++;
   }
 }
-/** Switch to a track (or null for silence), with a short fade. */
-export function playMusic(name) {
+/** Switch to a track (or null for silence), with a short fade. vol: how loud (0.26 normally); at: when its first beat
+ *  falls (the audio clock), to start in step with something. */
+export function playMusic(name, { vol = 0.26, at = null } = {}) {
   if (name && name === cur && track) return; cur = name; // (null always stops: Music off used to be ignored here, owner: "in Settings music off doesn't stop the music")
   const a = audioOut(); if (!a) return; // starts once the player has tapped
   const { ac, master } = a;
@@ -64,8 +68,8 @@ export function playMusic(name) {
   bus = null; track = null; clearInterval(timer);
   if (!name || !settings.get('music', true)) return;
   // (music sits well under the sound effects, owner: "make the music quieter")
-  bus = ac.createGain(); bus.gain.value = 0; bus.gain.setTargetAtTime(0.26, ac.currentTime, 0.4); bus.connect(master);
-  track = TRACKS[name]; song = compose(track); step = 0; nextT = ac.currentTime + 0.1;
+  bus = ac.createGain(); bus.gain.value = 0; bus.gain.setTargetAtTime(vol, ac.currentTime, 0.4); bus.connect(master);
+  track = TRACKS[name]; song = compose(track); step = 0; nextT = at != null && at > ac.currentTime ? at : ac.currentTime + 0.1;
   timer = setInterval(tick, 60); tick();
 }
 export const musicName = () => cur;

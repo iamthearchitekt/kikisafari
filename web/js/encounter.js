@@ -10,7 +10,7 @@ import * as C from './core.js';
 import * as R from './rules.js';
 import { makeKiki, KikiMotion, makeRuneStone, makePortal, makeRuneGlow, vortexify, makeTreat, cosmicCanvas, portrait, easeOutBack, BODY_H, GROUND, dropShapes, kikiLights } from './art.js';
 import { EYE } from './world.js';
-import { $, hx, sfx, voice, pop, shake, toast, tuning, reducedMotion, settings, view } from './services.js';
+import { $, hx, sfx, voice, pop, shake, toast, tuning, reducedMotion, settings, view, spinSound } from './services.js';
 import { liveStage } from './ui.js';
 import { addAura } from './aura.js';
 import { makeFx } from './stopfx.js';
@@ -341,7 +341,7 @@ export class Encounter {
       if (!$('enc-tray').hidden) { $('enc-tray').hidden = true; return; }
       const near = this.stoneScreen().distanceTo(new THREE.Vector2(e.clientX, e.clientY)) < view.h * 0.12;
       if (!near && e.clientY < view.h * 0.65) { this.placeTap = [e.clientX, e.clientY, performance.now()]; return; }
-      this.state = 'drag'; this.samples = [[e.clientX, e.clientY, performance.now() / 1000]]; this.spin = 0; this.lastDir = null; this.spinning = false;
+      this.state = 'drag'; this.samples = [[e.clientX, e.clientY, performance.now() / 1000]]; this.spin = 0; this.lastDir = null; this.spinning = false; this.endSpinSound(false);
       hx.tick(); gl.setPointerCapture && gl.setPointerCapture(e.pointerId);
     };
     this.onMove = e => {
@@ -349,9 +349,11 @@ export class Encounter {
       const last = this.samples[this.samples.length - 1], dx = e.clientX - last[0], dy = e.clientY - last[1];
       if (Math.hypot(dx, dy) < 3) return;
       const dir = Math.atan2(dy, dx);
-      if (this.lastDir != null) { let d = dir - this.lastDir; d = (d + Math.PI * 3) % (Math.PI * 2) - Math.PI; this.spin += d; }
+      let d = 0; if (this.lastDir != null) { d = dir - this.lastDir; d = (d + Math.PI * 3) % (Math.PI * 2) - Math.PI; this.spin += d; }
       this.lastDir = dir; this.samples.push([e.clientX, e.clientY, performance.now() / 1000]); if (this.samples.length > 90) this.samples.shift();
-      if (!this.spinning && Math.abs(this.spin) > Math.PI * 3) { this.spinning = true; hx.light(); this.sparkles.burst(this.stone.position.clone(), 8, 0x7a00ff, 0.02, 0.15, 0.4); }
+      if (!this.spinning && Math.abs(this.spin) > Math.PI * 3) { this.spinning = true; hx.light(); this.sparkles.burst(this.stone.position.clone(), 8, 0x7a00ff, 0.02, 0.15, 0.4); this.spinSnd = spinSound(); }
+      // (the spin's magical sound follows how fast you're turning it)
+      if (this.spinSnd) { const n = this.samples.length, dt = n > 1 ? this.samples[n - 1][2] - this.samples[n - 2][2] : 0.016; this.spinSnd.speed(d / Math.max(0.008, dt)); }
       this.dragPos = [e.clientX, e.clientY];
     };
     this.onUp = e => {
@@ -373,6 +375,7 @@ export class Encounter {
     };
   }
   unbind() {
+    this.endSpinSound(false);
     $('gl').removeEventListener('pointerdown', this.onDown); removeEventListener('pointermove', this.onMove); removeEventListener('pointerup', this.onUp);
     for (const id of ['enc-tap', 'enc-back', 'enc-stone', 'enc-food', 'enc-ar']) $(id).onclick = null;
     $('enc-tray').hidden = true; $('enc-treat').hidden = true;
@@ -382,11 +385,14 @@ export class Encounter {
   hand() { return new THREE.Vector3(0, -Math.tan(this.camera.fov * Math.PI / 360) * HAND_DOWN * HAND_Z, -HAND_Z); }
   stoneScreen() { const p = this.camera.localToWorld(this.hand()).project(this.camera); return new THREE.Vector2((p.x + 1) / 2 * view.w, (1 - p.y) / 2 * view.h); }
 
+  /** Stop the spin's sound: with a sparkle if the stone was thrown, or just fading away. */
+  endSpinSound(thrown) { if (this.spinSnd) { this.spinSnd.end(thrown); this.spinSnd = null; } }
   release(x, y) {
     const now = performance.now() / 1000; let first = this.samples[0];
     for (let i = this.samples.length - 1; i >= 0; i--) if (now - this.samples[i][2] > 0.1) { first = this.samples[i]; break; }
     const dt = Math.max(0.016, now - first[2]), vy = -(y - first[1]) / dt / view.h, vx = (x - first[0]) / dt / view.h;
-    if (vy < 0.55) { this.state = 'ready'; return; } // too gentle: back to the hand
+    if (vy < 0.55) { this.state = 'ready'; this.endSpinSound(false); return; } // too gentle: back to the hand
+    this.endSpinSound(true);
     const speed = Math.min(11, Math.max(1.5, vy * 2.4)) * tuning.strength;
     const q = this.camera.quaternion, fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q), up = new THREE.Vector3(0, 1, 0).applyQuaternion(q), right = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
     const vel = fwd.multiplyScalar(speed).addScaledVector(up, speed * 0.28).addScaledVector(right, vx * 2.4 * tuning.strength);

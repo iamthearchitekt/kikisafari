@@ -7,7 +7,8 @@
 // a Good a ripple; a miss dims the light a moment. The closing rings are rings of light. A good attunement ends with the
 // purple light swelling to fill the screen (as at a catch); a weak one lets the light die down.
 import * as C from './core.js';
-import { $, hx, sfx, voice, panel, reducedMotion } from './services.js';
+import { $, hx, sfx, voice, panel, reducedMotion, audioOut } from './services.js';
+import { playMusic, musicName } from './music.js';
 import { makeRuneGlow } from './art.js';
 import { makeFx } from './stopfx.js';
 import { liveStage } from './ui.js';
@@ -24,6 +25,9 @@ export function spiralRite(app, circle, onDone) {
   $('overlay').appendChild(el);
   const cv = el.querySelector('canvas'), g = cv.getContext('2d'), judge = el.querySelector('.judge'), score = el.querySelector('.score'), dots = el.querySelectorAll('.beats i');
   const t0 = performance.now() / 1000, clock = () => performance.now() / 1000 - t0, reduced = reducedMotion();
+  // its own music, quiet, in step with the rings (two beats before the first one), and back to the map's after
+  const back = musicName() === 'rite' ? spiralRite.back || 'map' : musicName() || 'map'; spiralRite.back = back;
+  { const a = audioOut(); playMusic('rite', { vol: 0.19, at: a ? a.ac.currentTime + rite.leadIn - 2 * rite.interval : null }); }
   let pulse = 0, lastBeat = -1, done = false, last = performance.now();
   // The light: the rune's brightness (k), a flare after each beat and hit, a dip after a miss, the mist's last flash
   // (when it started), how far its arms have turned (and a kick to turn them faster), and its fade.
@@ -39,7 +43,7 @@ export function spiralRite(app, circle, onDone) {
     cam.position.set(0, 1 / Math.tan(15 * Math.PI / 180), 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0);
     return { update: () => { rune.userData.update(clock()); rune.userData.k = L.k; rune.scale.setScalar(1 + pulse); } };
   });
-  const close = () => { stage.stop(); if (fx) fx.dispose(); el.remove(); };
+  const close = () => { stage.stop(); if (fx) fx.dispose(); el.remove(); playMusic(back); };
 
   const onTap = e => {
     if (done) return; e.preventDefault();
@@ -99,7 +103,7 @@ export function spiralRite(app, circle, onDone) {
   }
 
   function frame() {
-    if (!el.isConnected) { stage.stop(); if (fx) fx.dispose(); return; }
+    if (!el.isConnected) { stage.stop(); if (fx) fx.dispose(); if (musicName() === 'rite') playMusic(back); return; }
     const ms = performance.now(), dt = Math.min(0.05, (ms - last) / 1000); last = ms;
     const t = clock(), S = 720, cx = S / 2, cy = S / 2;
     if (!done) {
