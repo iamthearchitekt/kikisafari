@@ -3,6 +3,7 @@
 // across) is fetched once, kept on the phone, and turned into the same shape of data Overpass gave (nodes and ways
 // with OpenStreetMap tags), so the rest of the map code doesn't change.
 const TILEJSON = 'https://tiles.openfreemap.org/planet', Z = 14, TILE_CACHE = 'kiki-tiles-v1', KEEP = 30 * 864e5;
+const OFFLINE_KEEP = 120 * 864e5; // (an area saved for offline: used from the phone first for 4 months)
 
 // ---------- a small Mapbox Vector Tile (protobuf) reader ----------
 function reader(buf) {
@@ -157,13 +158,16 @@ async function getTile(x, y) {
   const k = x + '/' + y; if (decoded.has(k)) return decoded.get(k);
   const key = `https://kiki-safari.local/tiles/${Z}/${k}`; let buf = null, cache = null;
   const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
-  try { cache = await within(caches.open(TILE_CACHE), 3000); const hit = await within(cache.match(key), 3000); if (hit && Date.now() - +(hit.headers.get('x-saved') || 0) < KEEP) buf = await hit.arrayBuffer(); } catch (e) {}
+  let offline = false; // (part of an area saved for offline: from the phone first, and it stays marked when refreshed)
+  try { cache = await within(caches.open(TILE_CACHE), 3000); const hit = await within(cache.match(key), 3000);
+    if (hit) { const age = Date.now() - +(hit.headers.get('x-saved') || 0); offline = !!hit.headers.get('x-offline');
+      if (age < KEEP || (offline && age < OFFLINE_KEEP) || navigator.onLine === false) buf = await hit.arrayBuffer(); } } catch (e) {}
   if (!buf) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000);
     try {
       const r = await fetch(await tileUrl(x, y), { signal: ctl.signal }); if (!r.ok) throw new Error('tiles.openfreemap.org: HTTP ' + r.status);
       buf = await r.arrayBuffer();
-      if (cache) cache.put(key, new Response(buf.slice(0), { headers: { 'x-saved': String(Date.now()), 'Content-Type': 'application/octet-stream' } })).catch(() => {});
+      if (cache) cache.put(key, new Response(buf.slice(0), { headers: { 'x-saved': String(Date.now()), ...(offline ? { 'x-offline': '1' } : {}), 'Content-Type': 'application/octet-stream' } })).catch(() => {});
     } catch (e) {
       if (cache) { try { const old = await cache.match(key); if (old) buf = await old.arrayBuffer(); } catch (e2) {} }
       if (!buf) throw new Error(e.name === 'AbortError' ? 'tiles.openfreemap.org: no answer in 25 s' : e.message);
@@ -172,6 +176,45 @@ async function getTile(x, y) {
   const els = nameParks(tileElements(decodeTile(buf), x, y)); decoded.set(k, els); if (decoded.size > 12) decoded.delete(decoded.keys().next().value);
   return els;
 }
+/**
+ * Save the map round a spot for when there's no signal (Settings: "Save this area for offline"; owner: "how does this
+ * work on a mountain with little internet"). Every tile within `km` of it is downloaded now, a few at a time, and
+ * marked so the game uses it straight from the phone (OFFLINE_KEEP). The supply stops and Rune Circles come from the
+ * same map data, so they work there too. onStep(done, total). Returns { tiles, failed, bytes }.
+ */
+/** The map pieces (zoom-14 tiles) within km of a spot. */
+export function areaTiles(lat, lon, km = 3) {
+  const dLat = km / 111.32, dLon = km / (111.32 * Math.max(0.2, Math.cos(lat * Math.PI / 180)));
+  const a = tileOf(lat + dLat, lon - dLon), b = tileOf(lat - dLat, lon + dLon), out = [];
+  for (let x = a.x; x <= b.x; x++) for (let y = a.y; y <= b.y; y++) out.push([x, y]);
+  return out;
+}
+/** Forget a saved area: its map pieces leave the phone, except those another saved area (keep) still needs. */
+export async function forgetArea(area, keep = []) {
+  const still = new Set(keep.flatMap(k => areaTiles(k.lat, k.lon, k.km || 3).map(t => t.join('/')))), cache = await caches.open(TILE_CACHE);
+  for (const t of areaTiles(area.lat, area.lon, area.km || 3)) if (!still.has(t.join('/'))) await cache.delete(`https://kiki-safari.local/tiles/${Z}/${t[0]}/${t[1]}`).catch(() => {});
+  decoded.clear();
+}
+export async function saveArea(lat, lon, km = 3, onStep = () => {}) {
+  const todo = areaTiles(lat, lon, km);
+  const cache = await caches.open(TILE_CACHE), total = todo.length; let done = 0, failed = 0, bytes = 0;
+  const one = async ([x, y]) => {
+    const key = `https://kiki-safari.local/tiles/${Z}/${x}/${y}`, ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000);
+    try {
+      const r = await fetch(await tileUrl(x, y), { signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status);
+      const buf = await r.arrayBuffer(); bytes += buf.byteLength;
+      await cache.put(key, new Response(buf, { headers: { 'x-saved': String(Date.now()), 'x-offline': '1', 'Content-Type': 'application/octet-stream' } }));
+    } catch (e) { // (no answer: a copy already on the phone will do, marked to be kept)
+      const old = await cache.match(key).catch(() => null);
+      if (old) await cache.put(key, new Response(await old.arrayBuffer(), { headers: { 'x-saved': old.headers.get('x-saved') || String(Date.now()), 'x-offline': '1', 'Content-Type': 'application/octet-stream' } })).catch(() => {});
+      else failed++;
+    } finally { clearTimeout(t); }
+    onStep(++done, total);
+  };
+  await Promise.all([0, 1, 2, 3].map(async () => { while (todo.length) await one(todo.shift()); }));
+  return { tiles: total, failed, bytes };
+}
+
 /** Park labels (points) give their name to the park outline they sit in; then the label points are dropped. */
 function nameParks(els) {
   const labels = els.filter(e => e.type === 'node' && e.tags.parkName), parks = els.filter(e => e.type === 'way' && e.tags.leisure && !e.tags.name);
