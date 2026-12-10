@@ -58,7 +58,7 @@ export async function checkIn(app) {
     if (box.coins || (box.notes || []).length) { app.save(); app.refreshHud(); }
   } catch (e) {}
 }
-async function needOnline(app) {
+export async function needOnline(app) {
   if (app.online.signedIn) return true;
   toast('Connecting…', 1200); if (await connect(app)) return true;
   offline(); return false;
@@ -174,10 +174,10 @@ export async function openLeagues(app) {
   const s = screen(`<div class="sheet-head"><button class="pill small cream" data-x>Back</button><h2>Leagues</h2></div><div class="sheet-body"></div>`);
   s.q('[data-x]').onclick = () => { sfx('button', 0.3); s.close(); };
   const render = () => {
-    s.q('.sheet-body').innerHTML = `<p class="sticker" style="padding:8px 12px;text-align:center;font-weight:500">Battle other explorers' teams (the game plays them). Win to climb the ladder. League battles don't hurt your Kikis.</p>` +
+    s.q('.sheet-body').innerHTML = `<p class="sticker" style="padding:8px 12px;text-align:center;font-weight:500">Battle other explorers' teams (the game plays them) to climb the ladder, or a <b>live battle</b> against an explorer who's playing right now. League battles don't hurt your Kikis.</p>` +
       LEAGUES.map(([id, name, cap, what]) => { const team = (p.leagues[id] || []).map(uid => p.kikis.find(k => k.uid === uid)).filter(Boolean);
         return `<div class="sticker league"><div class="t">${name}</div><div class="d">${what}</div><div class="keepers">${team.map(k => `<div><img src="${portrait(kp(k), 128)}" alt=""><span>${R.power(k)}</span></div>`).join('') || '<span class="d">No team yet</span>'}</div>
-        <div class="row"><button class="mini" data-team="${id}">${team.length ? 'Change team' : 'Pick a team'}</button>${team.length ? `<button class="pill small" data-fight="${id}">Battle!</button><button class="mini" data-top="${id}">Ladder</button>` : ''}</div></div>`; }).join('');
+        <div class="row"><button class="mini" data-team="${id}">${team.length ? 'Change team' : 'Pick a team'}</button>${team.length ? `<button class="pill small" data-fight="${id}">Battle!</button><button class="mini" data-top="${id}">Ladder</button>` : ''}</div>${team.length ? `<div class="row"><button class="pill small pink" data-live="${id}">⚔️ Live battle</button></div>` : ''}</div>`; }).join('') + (p.liveWins ? `<p class="d" style="text-align:center">Live battles won: ${p.liveWins}</p>` : '');
     s.root.querySelectorAll('[data-team]').forEach(b => b.onclick = async () => {
       const [id, , cap] = LEAGUES.find(l => l[0] === b.dataset.team);
       const { chooseTeam } = await import('./battle.js');
@@ -186,6 +186,7 @@ export async function openLeagues(app) {
     });
     s.root.querySelectorAll('[data-fight]').forEach(b => b.onclick = () => leagueBattle(app, b.dataset.fight, render));
     s.root.querySelectorAll('[data-top]').forEach(b => b.onclick = () => ladder(app, b.dataset.top));
+    s.root.querySelectorAll('[data-live]').forEach(b => b.onclick = async () => { sfx('button', 0.35); const { seekLive } = await import('./pvp.js'); await seekLive(app, b.dataset.live); render(); });
   };
   render();
 }
@@ -223,6 +224,7 @@ export function openAccount(app) {
       <button class="pill small sky" data-move>Move to another phone</button>
       <button class="pill small cream" data-claim>I have a moving code</button>
       <button class="pill small cream" data-push>Notifications: ${settings.get('push', false) ? 'on' : 'off'}</button>
+      <button class="pill small cream" data-invites>Live battle invites: ${settings.get('pvpInvites', true) ? 'on' : 'off'}</button>
       <button class="pill small pink" data-del>Delete my online account</button>
       <button class="pill small" data-x>Close</button></div>`);
   const q = s => pn.root.querySelector(s);
@@ -243,6 +245,12 @@ export function openAccount(app) {
       catch (e) { hx.warning(); toast(e.message, 3200); }
     };
   };
+  // (live battle invites, owner: "send notifications for league battles so players can play PvP"; on unless turned off)
+  q('[data-invites]').onclick = async () => {
+    const on = !settings.get('pvpInvites', true); settings.set('pvpInvites', on); q('[data-invites]').textContent = 'Live battle invites: ' + (on ? 'on' : 'off');
+    if (settings.get('push', false)) { try { await fetch('/api/push/prefs', { method: 'POST', headers: { Authorization: 'Bearer ' + await app.online.token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ league: on }) }); } catch (e) {} }
+    toast(on ? (settings.get('push', false) ? "You'll get invites when explorers want a live battle." : 'Turn on Notifications to get live battle invites.') : 'No more live battle invites.', 3000);
+  };
   q('[data-push]').onclick = async () => { const on = !settings.get('push', false); const ok = on ? await enablePush(app) : await disablePush(app); if (ok) { settings.set('push', on); q('[data-push]').textContent = 'Notifications: ' + (on ? 'on' : 'off'); } };
   q('[data-del]').onclick = async () => {
     if (!await confirm('Delete your online account? Friends, circles you keep and your online backup are removed. Your progress on this phone stays.', 'Delete')) return;
@@ -258,9 +266,9 @@ async function enablePush(app) {
   try {
     const reg = await navigator.serviceWorker.ready, { publicKey } = await (await fetch('/api/push/key')).json();
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(publicKey) });
-    const r = await fetch('/api/push/subscribe', { method: 'POST', headers: { Authorization: 'Bearer ' + await app.online.token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription: sub.toJSON(), surge: true }) });
+    const r = await fetch('/api/push/subscribe', { method: 'POST', headers: { Authorization: 'Bearer ' + await app.online.token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription: sub.toJSON(), surge: true, league: settings.get('pvpInvites', true) }) });
     if (!r.ok) throw new Error('subscribe failed');
-    toast("Notifications on: gifts, friend requests and Portal Surge reminders.", 3200); return true;
+    toast("Notifications on: gifts, friend requests, Portal Surge reminders and live battle invites.", 3200); return true;
   } catch (e) { toast("Couldn't turn on notifications right now."); return false; }
 }
 async function disablePush(app) {

@@ -58,7 +58,7 @@ function writeBack(app, team, fighters) {
  * Fight on screen. Tap anywhere to attack, swipe sideways to dodge, tap the charge button when it's full.
  * Resolves with 'win', 'lose', 'timeout' or 'run' and the Battle.
  */
-export function runBattle(app, { mine, theirs, title, raid = false, time = 120, aiQuick = 1.7, aiCharged = 9, sync = null }) {
+export function runBattle(app, { mine, theirs, title, raid = false, time = 120, aiQuick = 1.7, aiCharged = 9, sync = null, live = null }) {
   playMusic(raid ? 'raid' : 'battle');
   return new Promise(res => {
     const b = new R.Battle(mine, theirs, { time, aiQuick, aiCharged, raid });
@@ -219,12 +219,14 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
     el.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; down = [e.clientX, e.clientY]; });
     el.addEventListener('pointerup', e => {
       if (!down || b.done || cine) { down = null; return; } const dx = e.clientX - down[0], dy = e.clientY - down[1]; down = null;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { slideTo = dx > 0 ? 0.55 : -0.55; handle(b.dodge()); hx.tick(); } else handle(b.quick());
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { slideTo = dx > 0 ? 0.55 : -0.55; handle(b.dodge()); hx.tick(); } else myMove(b.quick(), 'quick');
     });
-    q('.charge').onclick = () => { if (!cine) handle(b.charged()); };
-    q('.brun').onclick = async () => { if (b.done) return; if (await confirm('Run away from this battle?', 'Run', 'Keep fighting')) { b.done = 'run'; end('run'); } };
+    // (a live battle: your moves go to the other player too, pvp.js)
+    const myMove = (evs, kind) => { if (live && evs.length) live.act(kind); handle(evs); };
+    q('.charge').onclick = () => { if (!cine) myMove(b.charged(), 'charged'); };
+    q('.brun').onclick = async () => { if (b.done) return; if (await confirm(live ? 'Leave this live battle? It counts as a loss.' : 'Run away from this battle?', live ? 'Leave' : 'Run', 'Keep fighting')) { b.done = 'run'; end('run'); } };
     let last = performance.now(), alive = true;
-    const loop = t => { if (!alive) return; const dt = Math.min(0.05, (t - last) / 1000); last = t; if (!cine) handle(b.update(dt)); requestAnimationFrame(loop); }; // (the battle waits while a charged attack plays)
+    const loop = t => { if (!alive) return; const dt = Math.min(0.05, (t - last) / 1000); last = t; if (!cine) { handle(b.update(dt)); if (live && !b.done) handle(live.pull(b)); } requestAnimationFrame(loop); }; // (the battle waits while a charged attack plays)
     // Co-op raids: every 2 s, share your damage and take the boss's HP from everyone's.
     if (sync) { let busy = false; const tick = setInterval(async () => {
       if (!alive || b.done) { clearInterval(tick); return; } if (busy) return; busy = true;
@@ -232,7 +234,7 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
       busy = false; }, 2000); }
     requestAnimationFrame(loop); hud();
     function end(result) {
-      if (!alive) return; alive = false;
+      if (!alive) return; alive = false; if (live) live.end(result);
       setTimeout(() => {
         const box = document.createElement('div'); box.className = 'bend';
         box.innerHTML = `<h2 style="color:${result === 'win' ? '#ffcf2e' : '#ff9dba'}">${{ win: 'Victory!', lose: 'Your team fainted', timeout: "Time's up!", run: 'You ran away' }[result]}</h2><button class="pill play" style="font-size:28px;padding:8px 40px 12px">Continue</button>`;
