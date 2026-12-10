@@ -8,6 +8,7 @@ import { makeKiki, KikiMotion, vortexify, dropShapes, kikiLights, portrait, OUTF
 import { $, vibe, toast, panel, hx, sfx, voice, settings, reducedMotion, wait, fmtDist, fmtKm, noteFrame } from './services.js';
 import { openShop, openPrivacy } from './shop.js';
 import { setMusic } from './music.js';
+import { saveArea } from './tiles.js';
 import { stopClimax, makeFx } from './stopfx.js';
 import { premium, light } from './lux.js';
 
@@ -593,6 +594,8 @@ export function openSettings(app, { fromTitle = false } = {}) {
     <button class="pill small cream" data-k="battery"></button>
     <button class="pill small cream" data-k="units"></button></div>
     <div class="stack">
+    <button class="pill small sky" data-k="offline">Save this area for offline</button>
+    <p class="offline-note" data-offline-note></p>
     <button class="pill small sky" data-k="account">Online account</button>
     <div class="row"><button class="pill small sky" data-k="privacy">Privacy</button><button class="pill small sky" data-k="title">Title screen</button></div>
     <button class="pill small cream" data-k="tools">Testing tools</button>
@@ -607,6 +610,10 @@ export function openSettings(app, { fromTitle = false } = {}) {
     set('ar', 'AR catches: ' + (settings.get('ar', true) ? 'on' : 'off'));
     set('battery', 'Battery saver: ' + (settings.get('battery', false) ? 'on' : 'off'));
     set('units', 'Units: ' + (settings.get('units', 'km') === 'mi' ? 'miles' : 'km'));
+    if (!pn.root.querySelector('[data-k=offline]').disabled) set('offline', 'Save this area for offline');
+    const areas = savedAreas(), note = pn.root.querySelector('[data-offline-note]');
+    note.textContent = areas.length ? `Saved for no signal: ${areas.length} area${areas.length > 1 ? 's' : ''}, last on ${new Date(areas[0].at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}.`
+      : 'Going somewhere with no signal, like a mountain or deep woods? Save the map round you first, while you have signal.';
   };
   label();
   pn.root.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
@@ -619,12 +626,38 @@ export function openSettings(app, { fromTitle = false } = {}) {
     else if (k === 'battery') { settings.set('battery', !settings.get('battery', false)); app.applyBattery(); if (settings.get('battery')) toast('Battery saver: a calmer frame rate and a lighter picture.', 3000); }
     else if (k === 'units') { settings.set('units', settings.get('units', 'km') === 'mi' ? 'km' : 'mi'); app.refreshHud(); }
     else if (k === 'privacy') { openPrivacy(); return; }
+    else if (k === 'offline') { saveOfflineArea(app, b, label); return; }
     else if (k === 'title') { pn.close(); app.goHome(); return; }
     else if (k === 'tools') { pn.close(); app.tuningPanel(); return; }
     else if (k === 'account') { pn.close(); app.open('account'); return; }
     else if (k === 'close') { pn.close(); return; }
     label();
   });
+}
+
+// ---------- saving an area for offline ----------
+// (owner: "add the save this area for offline button") The map round where you are, about 3 km each way, kept on the
+// phone so the map, supply stops and Rune Circles all work with no signal (tiles.js saveArea). Kikis, catching,
+// battles and walking work offline anyway; this fills in the map.
+const AREAS = 'kiki-offline-areas', OFFLINE_KM = 3;
+const savedAreas = () => { try { return JSON.parse(localStorage.getItem(AREAS) || '[]'); } catch (e) { return []; } };
+async function saveOfflineArea(app, btn, label) {
+  if (btn.disabled) return;
+  const at = app.loc.fix, mi = settings.get('units', 'km') === 'mi', far = mi ? 'about 2 miles' : `about ${OFFLINE_KM} km`;
+  if (!at) { hx.warning(); return toast("I need to know where you are first. Turn on location, then try again.", 4000); }
+  if (navigator.onLine === false) { hx.warning(); return toast("You need signal to save an area. Try at the trailhead or on Wi-Fi before you go.", 4500); }
+  btn.disabled = true; btn.textContent = 'Getting ready…';
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {} // (so the phone won't clear it to make room)
+  try {
+    const r = await saveArea(at.lat, at.lon, OFFLINE_KM, (d, n) => { btn.textContent = `Saving… ${d} of ${n}`; });
+    if (r.failed >= r.tiles) { hx.warning(); toast("Couldn't reach the map server. Try again with better signal.", 4500); return; }
+    const areas = savedAreas().filter(a => C.distance(a, at) > 1500); // (saving the same spot again just refreshes it)
+    areas.unshift({ lat: +at.lat.toFixed(4), lon: +at.lon.toFixed(4), at: Date.now(), tiles: r.tiles }); localStorage.setItem(AREAS, JSON.stringify(areas.slice(0, 20)));
+    sfx('pickup', 0.45); hx.success();
+    if (r.failed) toast(`Saved most of it (${r.tiles - r.failed} of ${r.tiles} map pieces). Try again with better signal for the rest.`, 5000);
+    else toast(`Saved! The map, supply stops and Rune Circles for ${far} round here now work with no signal.`, 5000);
+  } catch (e) { hx.warning(); toast("Couldn't save the area: " + (e && e.message || e), 4500); }
+  finally { btn.disabled = false; label(); }
 }
 
 // ---------- the guide (Nico Sass) for the tutorial and tips ----------
