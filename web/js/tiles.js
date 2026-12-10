@@ -182,10 +182,21 @@ async function getTile(x, y) {
  * marked so the game uses it straight from the phone (OFFLINE_KEEP). The supply stops and Rune Circles come from the
  * same map data, so they work there too. onStep(done, total). Returns { tiles, failed, bytes }.
  */
-export async function saveArea(lat, lon, km = 3, onStep = () => {}) {
+/** The map pieces (zoom-14 tiles) within km of a spot. */
+export function areaTiles(lat, lon, km = 3) {
   const dLat = km / 111.32, dLon = km / (111.32 * Math.max(0.2, Math.cos(lat * Math.PI / 180)));
-  const a = tileOf(lat + dLat, lon - dLon), b = tileOf(lat - dLat, lon + dLon), todo = [];
-  for (let x = a.x; x <= b.x; x++) for (let y = a.y; y <= b.y; y++) todo.push([x, y]);
+  const a = tileOf(lat + dLat, lon - dLon), b = tileOf(lat - dLat, lon + dLon), out = [];
+  for (let x = a.x; x <= b.x; x++) for (let y = a.y; y <= b.y; y++) out.push([x, y]);
+  return out;
+}
+/** Forget a saved area: its map pieces leave the phone, except those another saved area (keep) still needs. */
+export async function forgetArea(area, keep = []) {
+  const still = new Set(keep.flatMap(k => areaTiles(k.lat, k.lon, k.km || 3).map(t => t.join('/')))), cache = await caches.open(TILE_CACHE);
+  for (const t of areaTiles(area.lat, area.lon, area.km || 3)) if (!still.has(t.join('/'))) await cache.delete(`https://kiki-safari.local/tiles/${Z}/${t[0]}/${t[1]}`).catch(() => {});
+  decoded.clear();
+}
+export async function saveArea(lat, lon, km = 3, onStep = () => {}) {
+  const todo = areaTiles(lat, lon, km);
   const cache = await caches.open(TILE_CACHE), total = todo.length; let done = 0, failed = 0, bytes = 0;
   const one = async ([x, y]) => {
     const key = `https://kiki-safari.local/tiles/${Z}/${x}/${y}`, ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000);

@@ -1109,8 +1109,9 @@ Owner: "do it all now": the catch portal and burst, charged attacks, the title s
 Owner: "what's the skinny on how this works on say a mountain with little internet", then "yes add the save this area
 for offline button". The game already opens, spawns Kikis, catches, battles and counts walking with no signal; what it
 needs signal for is the map (and the supply stops and Rune Circles, which come from the same map data), the weather and
-the online features. Settings now has "Save this area for offline": the map for about 3 km each way round where you
+the online features. Settings now has its own Offline maps page (owner: "make it a thing in settings"): what works with
+no signal, "Save this area", and the areas you've saved (how far from you, when, a Remove each, Remove all). Saving: the map for about 3 km each way round where you
 stand is downloaded (a few pieces at a time, "Saving… 5 of 16") and marked so the game uses it straight from the phone
-for four months, even on a weak signal (tiles.js saveArea); the phone is asked to keep it (storage.persist). Under the
-button: how many areas are saved, and when the last one was. Tested: saved, then with no connection at all the map,
+for four months, even on a weak signal (tiles.js saveArea); the phone is asked to keep it (storage.persist). The Settings button
+says how many are saved. Removing an area takes its map pieces off the phone, except those another saved area needs. Tested: saved, then with no connection at all the map,
 stops and circles loaded.
