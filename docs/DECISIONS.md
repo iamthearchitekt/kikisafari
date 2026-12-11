@@ -1154,6 +1154,8 @@ picture (assets/share.jpg: the meadow and Kiki with the logo).
   after (music.js 'rite'). Owner: "keep the music consistent across the game, the attunement music can be there for the
   spin also": the same music, as quietly, plays while a supply stop spins and its loot comes out; then the map's again.
 - Owner: "whatever sound plays during spinning the rune stone during a catch sequence sucks": the hum and chimes are
-  gone; spinning the stone in a catch plays the attunement music instead (quietly, as in the rite), and the catch's own
-  music comes back when you let go.
+  gone. (The attunement music in its place was "not the right move, it needs to be a magical sound".) Seven magical
+  spin sounds made with the sound-effect generator; the owner picked E, a magical spinning-top whir with sparkles. It
+  loops while you spin the stone (assets/spin.wav, its near-silent middle cut so it never drops out), starting on its
+  rising whir, a little louder and higher as you spin faster, fading out when you throw or let go (services.js spinLoop).
 - Owner: "turn the yay and awww down": the voice clips at 40% of before.

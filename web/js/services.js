@@ -47,7 +47,7 @@ export const hx = {
 };
 
 // ---------- sound: chiptune blips (square and triangle waves) made on the fly ----------
-let ac = null, master = null;
+let ac = null, master = null, spinBuf = null;
 const voices = {};
 export function unlockAudio() {
   if (!ac) {
@@ -55,6 +55,7 @@ export function unlockAudio() {
     ac = new AC(); master = ac.createGain(); master.connect(ac.destination);
     master.gain.value = settings.get('sound', true) ? 1 : 0;
     for (const v of ['yay', 'awww']) fetch(`assets/${v}.mp3`).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(buf => { voices[v] = buf; }).catch(() => {});
+    fetch('assets/spin.wav').then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(buf => { spinBuf = buf; }).catch(() => {}); // (spinLoop)
     // iPhone sometimes only lets sound out after something has actually played inside a touch: a silent blip.
     try { const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, 22050); s.connect(ac.destination); s.start(0); } catch (e) {}
   }
@@ -112,6 +113,24 @@ export function sfx(name, vol = 0.5, pitch = 1) {
     }
     t += gap ?? dur;
   }
+}
+/**
+ * Spinning the rune stone in a catch (owner: "it needs to be a magical sound"; picked "spin sound E", a magical whir
+ * with sparkles trailing round it): it loops for as long as you spin, starting on its rising whir, a little louder and
+ * higher the faster you spin, and fades out when you let go. (assets/spin.wav: a seamless loop, its quiet middle cut.)
+ * speed(radians a second) as you spin; end() when you let go.
+ */
+export function spinLoop() {
+  if (!ac || !master || !spinBuf) return { speed() {}, end() {} };
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = spinBuf; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(master); s.start(0, 1.5);
+  let k = 0.5, heard = ac.currentTime, done = false;
+  const set = () => { const now = ac.currentTime; g.gain.setTargetAtTime(0.32 + 0.28 * k, now, 0.08); s.playbackRate.setTargetAtTime(0.92 + 0.2 * k, now, 0.12); };
+  set();
+  const timer = setInterval(() => { if (ac.currentTime - heard > 0.15) { k *= 0.85; set(); } }, 80); // (holding still: it settles down)
+  return {
+    speed(rad) { k = Math.min(1, Math.abs(rad) / 12); heard = ac.currentTime; set(); },
+    end() { if (done) return; done = true; clearInterval(timer); const now = ac.currentTime; g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.linearRampToValueAtTime(0, now + 0.3); s.stop(now + 0.35); },
+  };
 }
 /** The "yay" and "awww" clips: quiet, and only about half the time. */
 export function voice(name, chance = 0.5) {

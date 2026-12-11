@@ -10,8 +10,7 @@ import * as C from './core.js';
 import * as R from './rules.js';
 import { makeKiki, KikiMotion, makeRuneStone, makePortal, makeRuneGlow, vortexify, makeTreat, cosmicCanvas, portrait, easeOutBack, BODY_H, GROUND, dropShapes, kikiLights } from './art.js';
 import { EYE } from './world.js';
-import { $, hx, sfx, voice, pop, shake, toast, tuning, reducedMotion, settings, view } from './services.js';
-import { playMusic, musicName } from './music.js';
+import { $, hx, sfx, voice, pop, shake, toast, tuning, reducedMotion, settings, view, spinLoop } from './services.js';
 import { liveStage } from './ui.js';
 import { addAura } from './aura.js';
 import { makeFx } from './stopfx.js';
@@ -352,7 +351,9 @@ export class Encounter {
       const dir = Math.atan2(dy, dx);
       let d = 0; if (this.lastDir != null) { d = dir - this.lastDir; d = (d + Math.PI * 3) % (Math.PI * 2) - Math.PI; this.spin += d; }
       this.lastDir = dir; this.samples.push([e.clientX, e.clientY, performance.now() / 1000]); if (this.samples.length > 90) this.samples.shift();
-      if (!this.spinning && Math.abs(this.spin) > Math.PI * 3) { this.spinning = true; hx.light(); this.sparkles.burst(this.stone.position.clone(), 8, 0x7a00ff, 0.02, 0.15, 0.4); this.spinMusic(); }
+      if (!this.spinning && Math.abs(this.spin) > Math.PI * 3) { this.spinning = true; hx.light(); this.sparkles.burst(this.stone.position.clone(), 8, 0x7a00ff, 0.02, 0.15, 0.4); if (!this.spinSnd) this.spinSnd = spinLoop(); }
+      // (the spin's magical whir follows how fast you're turning it)
+      if (this.spinSnd) { const n = this.samples.length, dt = n > 1 ? this.samples[n - 1][2] - this.samples[n - 2][2] : 0.016; this.spinSnd.speed(d / Math.max(0.008, dt)); }
       this.dragPos = [e.clientX, e.clientY];
     };
     this.onUp = e => {
@@ -384,11 +385,8 @@ export class Encounter {
   hand() { return new THREE.Vector3(0, -Math.tan(this.camera.fov * Math.PI / 360) * HAND_DOWN * HAND_Z, -HAND_Z); }
   stoneScreen() { const p = this.camera.localToWorld(this.hand()).project(this.camera); return new THREE.Vector2((p.x + 1) / 2 * view.w, (1 - p.y) / 2 * view.h); }
 
-  /** Spinning the stone plays the attunement music (owner: "the attunement music can be there for the spin also"; the
-   *  synth hum before it, owner: "whatever sound plays during spinning the rune stone sucks"), quietly as in the rite;
-   *  the catch's own music comes back when you let go. */
-  spinMusic() { if (this.spinBack) return; this.spinBack = musicName() && musicName() !== 'rite' ? musicName() : 'encounter'; playMusic('rite', { vol: 0.19 }); }
-  endSpinSound() { if (!this.spinBack) return; const back = this.spinBack; this.spinBack = null; if (musicName() === 'rite') playMusic(back); }
+  /** Stop the spin's magical whir (services.js spinLoop), fading. */
+  endSpinSound() { if (this.spinSnd) { this.spinSnd.end(); this.spinSnd = null; } }
   release(x, y) {
     const now = performance.now() / 1000; let first = this.samples[0];
     for (let i = this.samples.length - 1; i >= 0; i--) if (now - this.samples[i][2] > 0.1) { first = this.samples[i]; break; }
