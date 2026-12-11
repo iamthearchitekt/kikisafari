@@ -113,51 +113,6 @@ export function sfx(name, vol = 0.5, pitch = 1) {
     t += gap ?? dur;
   }
 }
-/**
- * The rune stone's spin (owner: "if the player is spinning a rune stone before throwing, play a magical sound that
- * endures the spin"): a soft glowing hum (a chord with a gentle shimmer) with little chimes twinkling over it, for as
- * long as the spin lasts. It brightens and lifts as you spin faster and fades away if you stop; thrown, it ends in a
- * rising sparkle. speed(radians a second) as you spin; end(thrown) when you let go. (ctx/out: for rendering a sample.)
- */
-export function spinSound(ctx = ac, out = master) {
-  if (!ctx || !out) return { speed() {}, end() {} };
-  const T = () => ctx.currentTime, bus = ctx.createGain(); bus.gain.value = 0; bus.connect(out);
-  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 0.6; lp.connect(bus);
-  // (an echo gives the chimes their shimmer)
-  const echo = ctx.createDelay(0.6), fb = ctx.createGain(), wet = ctx.createGain(); echo.delayTime.value = 0.16; fb.gain.value = 0.42; wet.gain.value = 0.55;
-  echo.connect(fb); fb.connect(echo); echo.connect(wet); wet.connect(bus);
-  const BASE = 329.63, voices = [[1, 'sine', 0.5], [1.5, 'sine', 0.26], [2, 'triangle', 0.13], [3.005, 'sine', 0.05], [4.01, 'sine', 0.03]].map(([m, type, v]) => {
-    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = BASE * m; g.gain.value = v; o.connect(g); g.connect(lp); o.start(); return [o, m]; });
-  const lfo = ctx.createOscillator(), lfoG = ctx.createGain(); lfo.frequency.value = 5.2; lfoG.gain.value = 7; lfo.connect(lfoG); for (const [o] of voices) lfoG.connect(o.detune); lfo.start(); // (a gentle vibrato)
-  // (air: a soft breath of high noise that swishes with the spin)
-  const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-  const noise = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), ng = ctx.createGain(); noise.buffer = nb; noise.loop = true; bp.type = 'bandpass'; bp.frequency.value = 6000; bp.Q.value = 1.4; ng.gain.value = 0;
-  noise.connect(bp); bp.connect(ng); ng.connect(bus); noise.start();
-  const CHIMES = [1318.5, 1480, 1661.2, 1975.5, 2217.5, 2637], chime = (f, at, v) => { // (a little bell: two partials, a quick fade)
-    for (const [m, vv] of [[1, 1], [2.76, 0.25]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = f * m;
-      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v * vv, at + 0.006); g.gain.exponentialRampToValueAtTime(0.0005, at + 0.55); o.connect(g); g.connect(bus); g.connect(echo); o.start(at); o.stop(at + 0.6); } };
-  let k = 0, target = 0, heard = T(), next = T() + 0.05, done = false;
-  const step = () => {
-    if (done) return; const now = T();
-    if (now - heard > 0.12) target *= 0.8; // (no spin coming in: it fades)
-    k += (target - k) * 0.3;
-    bus.gain.setTargetAtTime(0.15 * Math.pow(k, 0.7), now, 0.06); lp.frequency.setTargetAtTime(900 + 3800 * k, now, 0.08);
-    for (const [o, m] of voices) o.frequency.setTargetAtTime(BASE * m * (1 + 0.12 * k), now, 0.1);
-    ng.gain.setTargetAtTime(0.06 * k, now, 0.08); bp.frequency.setTargetAtTime(5000 + 4500 * k + 900 * Math.sin(now * 9), now, 0.05);
-    if (k > 0.05 && now >= next) { chime(CHIMES[Math.floor(Math.random() * CHIMES.length)] * (1 + 0.06 * k), now + 0.01, 0.06 + 0.07 * k); next = now + (0.24 - 0.13 * k) * (0.7 + Math.random() * 0.6); }
-  };
-  const timer = setInterval(step, 40);
-  return {
-    speed(rad) { target = Math.min(1, Math.max(target * 0.6, Math.abs(rad) / 12)); heard = T(); },
-    end(thrown) {
-      if (done) return; done = true; clearInterval(timer); const now = T();
-      if (thrown) [1975.5, 2637, 3322.4].forEach((f, i) => chime(f, now + i * 0.07, 0.11)); // (a rising sparkle as it leaves your hand)
-      bus.gain.cancelScheduledValues(now); bus.gain.setValueAtTime(bus.gain.value, now); bus.gain.linearRampToValueAtTime(0, now + (thrown ? 0.9 : 0.35));
-      const stop = now + 1.4; for (const [o] of voices) o.stop(stop); lfo.stop(stop); noise.stop(stop);
-      setTimeout(() => { try { bus.disconnect(); } catch (e) {} }, 1600);
-    },
-  };
-}
 /** The "yay" and "awww" clips: quiet, and only about half the time. */
 export function voice(name, chance = 0.5) {
   if (!ac || !voices[name] || Math.random() > chance) return;
