@@ -1159,3 +1159,21 @@ picture (assets/share.jpg: the meadow and Kiki with the logo).
   loops while you spin the stone (assets/spin.wav, its near-silent middle cut so it never drops out), starting on its
   rising whir, a little louder and higher as you spin faster, fading out when you throw or let go (services.js spinLoop).
 - Owner: "turn the yay and awww down": the voice clips at 40% of before.
+
+## 67. Every Kiki's aura fits it (owner)
+
+Owner: "make sure Kikis have the correct elemental animation. A Flurry Kiki should have snowflakes not bubbles. Audit
+the Kikis to make sure their animations make sense." Auras were by element; now a Kiki whose element's particles don't
+fit it has its own (aura.js THEMES, by species), and the same shapes are pulled into the portal when it's caught and
+burst out when it's beaten (auraShapes):
+- Flurry, Frosty: snowflakes drifting down, ice glints (and Blizzard Burst throws snowflakes). Lily, Lotus: petals on
+  the air, a few bubbles. Rainbow Bridget: rainbow bubbles. Pine, Hemlock Holly: pine needles. Evergreen: needles and
+  snow. Sanctuary Sadie, Orchard: blossom petals and leaves. Acorn, Hilltop Hank: oak leaves in autumn colours.
+- Marshmallow: toasty wisps of smoke, a few embers (a marshmallow, not a fire). Fire Circle Fred: campfire smoke and
+  embers. Sunburst: motes of sunlight and glints. Thunderhead: crackles and rain. Firefly, Disco Den Dottie: blinking
+  fireflies (disco colours for Dottie). Comet: shooting-star sparkles. Clown Town Coco: confetti. Aurora: aurora light
+  rising and falling in waves.
+- Crystal: crystal shards. Sandy, Labyrinth Lou: sand swirling round. Summit: stones and snow. Shroom, Fungi Phil:
+  glowing spores. Hex, Lucid Wizard: witchy green and purple stars and crescents. Golden Spiral: gold star dust.
+- Unchanged (they fit): Ember, Blaze, Bonfire; Wooder, Sid, Tide, Tidecaller; Meadow, Mae, Sprout; Zap, Ridge Road
+  Rider; Pebble, Stone Circle Steve, Fairy Cairn Fern; Moonbeam, Dusk, Portal Wookie.

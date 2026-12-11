@@ -17,7 +17,7 @@ const FAMILY = {
   sunburst: { quick: 'Sun Spark', charged: 'Solar Flare', look: { c: 0xffb000, a: 0xfff6c8, b: 0xff7a00, q: 0xffd23f, t: 0xfff6c8, fx: { cols: [0xfff27a, 0xffd23f, 0xffb000], extra: 'star', extraCols: [0xffffff], extraSize: 0.8 } } },
   // Water
   puddle: { quick: 'Splash', charged: 'Bubble Burst' },
-  flurry: { quick: 'Frost Flick', charged: 'Blizzard Burst', look: { c: 0xdff6ff, a: 0x9fe0ff, b: 0xffffff, q: 0xe8f8ff, t: 0xffffff, fx: { cols: [0xffffff, 0xdff6ff], extra: 'star', extraCols: [0xffffff], extraSize: 1 } } },
+  flurry: { quick: 'Frost Flick', charged: 'Blizzard Burst', look: { c: 0xdff6ff, a: 0x9fe0ff, b: 0xffffff, q: 0xe8f8ff, t: 0xffffff, fx: { main: 'snowflake', cols: [0xffffff, 0xdff6ff], extra: 'star', extraCols: [0xffffff], extraSize: 0.7 } } },
   lily: { quick: 'Lily Spray', charged: 'Lily Splash', look: { c: 0xffb3d9, a: 0x3fae2a, b: 0xd8f2ff, q: 0xffc4e4, t: 0xffe0f0, fx: { cols: [0xffc4e4, 0xbfeaff], extra: 'leaf', extraCols: [0x5fc94a], extraSize: 1.1 } } },
   rainbow: { quick: 'Prism Drop', charged: 'Rainbow Splash', look: { c: 0x9fdcff, a: 0xff9ad5, b: 0xfff27a, q: 0xc4a8ff, t: 0xfff27a, fx: { cols: [0xff6b6b, 0xffd23f, 0x5fd34b, 0x36b6ff, 0xa97bff], extra: 'star', extraCols: [0xffffff] } } },
   tidecaller: { quick: 'Riptide', charged: 'Tidal Crash', look: { c: 0x2f7fff, a: 0x1f5fcf, b: 0x9fe8ff, q: 0x2f9bf0, t: 0x9fe8ff, fx: { cols: [0x7fd0ff, 0x2f9bf0, 0xffffff] } } },

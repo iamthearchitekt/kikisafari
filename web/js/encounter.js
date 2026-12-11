@@ -12,7 +12,7 @@ import { makeKiki, KikiMotion, makeRuneStone, makePortal, makeRuneGlow, vortexif
 import { EYE } from './world.js';
 import { $, hx, sfx, voice, pop, shake, toast, tuning, reducedMotion, settings, view, spinLoop } from './services.js';
 import { liveStage } from './ui.js';
-import { addAura } from './aura.js';
+import { addAura, auraShapes } from './aura.js';
 import { makeFx } from './stopfx.js';
 
 // The stone in your hand: almost at the bottom of the screen and close, as if you're holding it out (owner preview #4:
@@ -69,7 +69,7 @@ export class Encounter {
     this.kiki.rotation.y = Math.atan2(-this.home.x, -this.home.z);
     this.motion = new KikiMotion(this.kiki, reducedMotion);
     this.motion.emotes = true; this.motion.next = 0.8; // (it keeps moving while it waits: art.js KikiMotion)
-    this.aura = addAura(this.kiki, this.v.element, reducedMotion()); // its element's glow and particles (aura.js)
+    this.aura = addAura(this.kiki, this.v.element, reducedMotion(), this.v.id); // its element's glow and particles (aura.js)
     this.scale = this.kiki.scale.x;
     if (this.app.arOn) this.kiki.userData.shadow.material.opacity = 0.6; // a darker shadow so Kiki sits on the floor in the camera picture
     this.portal = makePortal(0.62 * GROW); this.group.add(this.portal);
@@ -553,8 +553,9 @@ export class Encounter {
         const [m1, m2] = this.stoneCols(), dustIn = { main: 'star', cols: [m1, m2, 0xffffff], extra: 'dot', extraCols: [m1], extraSize: 0.8 };
         this.sparkles.implode(portalPos, 0.35, 26, m1, 0.028, d); this.sparkles.implode(portalPos, 0.25, 12, m2, 0.02, d * 0.9);
         // (owner: "make sure these carry over"; its aura's flames, bubbles, leaves… swirl in with it, with the stone's star dust)
-        this.sparkles.shapes(this.center, 20, this.v.element, { size: 0.08, life: d * 1.2, spread: 0.22, sink: portalPos });
-        const swirlIn = dt => { if (Math.random() < dt * 40) this.sparkles.shapes(this.center, 1, this.v.element, { size: 0.07, life: 0.7, spread: 0.24, sink: portalPos, extra: false });
+        const own = auraShapes(this.v.id, this.v.element); // (its own aura's shapes: snowflakes for Flurry, spores for Shroom…)
+        this.sparkles.shapes(this.center, 20, own, { size: 0.08, life: d * 1.2, spread: 0.22, sink: portalPos });
+        const swirlIn = dt => { if (Math.random() < dt * 40) this.sparkles.shapes(this.center, 1, own, { size: 0.07, life: 0.7, spread: 0.24, sink: portalPos, extra: false });
           if (Math.random() < dt * 34) this.sparkles.shapes(this.center, 1, dustIn, { size: 0.045, life: 0.6, spread: 0.3, sink: portalPos }); };
         // Jumanji: Kiki twists into the swirl like water down a drain, edges smearing into spiral arms, until it's gone
         const start = this.kiki.position.clone(), s0 = this.scale, rot0 = this.kiki.rotation.clone();

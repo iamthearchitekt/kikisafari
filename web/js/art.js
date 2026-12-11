@@ -1377,6 +1377,14 @@ const SHAPES = {
   moon: () => paintShape(x => { const m = document.createElement('canvas'); m.width = m.height = 64; const y = m.getContext('2d'); y.fillStyle = '#fff'; y.beginPath(); y.arc(31, 33, 20, 0, 7); y.fill();
     y.globalCompositeOperation = 'destination-out'; y.beginPath(); y.arc(41, 26, 17, 0, 7); y.fill(); x.shadowColor = '#fff'; x.shadowBlur = 9; x.drawImage(m, 0, 0); }),
   star: () => sparkTexture(), // a four-point twinkle
+  // a snowflake: six arms with little branches, glowing softly
+  snowflake: () => paintShape(x => { x.translate(32, 32); x.strokeStyle = '#fff'; x.lineCap = 'round'; x.shadowColor = '#fff'; x.shadowBlur = 6;
+    for (let i = 0; i < 6; i++) { x.save(); x.rotate(i * Math.PI / 3); x.lineWidth = 3.2; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -26); x.stroke();
+      x.lineWidth = 2.4; for (const [y, l] of [[-11, 7], [-19, 5]]) { x.beginPath(); x.moveTo(0, y); x.lineTo(-l, y - l); x.moveTo(0, y); x.lineTo(l, y - l); x.stroke(); } x.restore(); }
+    x.fillStyle = '#fff'; x.beginPath(); x.arc(0, 0, 4, 0, 7); x.fill(); }),
+  // a raindrop, falling (pointed at the top)
+  drop: () => paintShape(x => { x.shadowColor = '#fff'; x.shadowBlur = 5; const g = x.createLinearGradient(32, 6, 32, 58); g.addColorStop(0, 'rgba(255,255,255,.35)'); g.addColorStop(1, '#fff');
+    x.fillStyle = g; x.beginPath(); x.moveTo(32, 6); x.bezierCurveTo(36, 22, 44, 34, 44, 44); x.arc(32, 44, 12, 0, Math.PI); x.bezierCurveTo(20, 34, 28, 22, 32, 6); x.fill(); }),
   // a soft puff of dust (a picture, not light)
   puff: () => paintShape(x => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 30); g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(0.5, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }),
 };
@@ -1467,6 +1475,8 @@ export class Sparkles {
       case 'bolt': go(8, 0); if (Math.random() < 0.3) q.rot = Math.random() * 6.28; return [q.size, (Math.random() < 0.75 ? 1 : 0.25) * (1 - k), q.rot];
       case 'leaf': v.x += Math.sin(w * 0.6) * 1.2 * dt; go(2.2, 0.9); return [q.size, 1 - k * k * k, q.rot + q.age * 5];
       case 'shard': go(0.6, 6); if (q.p.y < 0.02) { q.p.y = 0.02; v.y = Math.abs(v.y) * 0.3; v.x *= 0.5; v.z *= 0.5; } return [q.size, 1 - Math.max(0, (k - 0.7) / 0.3), q.rot + q.age * q.rv];
+      case 'snowflake': v.x += Math.sin(w * 0.5) * 0.3 * dt; go(2.4, 0.35); return [q.size, Math.min(1, k * 5) * (1 - k * k), q.rot + q.age * 1.2]; // (drifting down, turning)
+      case 'drop': go(0.4, 7); return [q.size, 1 - k, 0]; // (rain: straight down)
       case 'moon': go(2.5, -0.2); return [q.size, Math.sin(k * Math.PI), 0.3 * Math.sin(w * 0.3)];
       default: go(2.5, 0); return [q.size, Math.sin(k * Math.PI) * (0.45 + 0.55 * Math.abs(Math.sin(q.age * 9 + q.seed))), q.age * 2]; // a star
     }

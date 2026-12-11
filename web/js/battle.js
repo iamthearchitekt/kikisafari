@@ -9,7 +9,7 @@ import { $, toast, panel, hx, sfx, voice, pop, shake, reducedMotion, wait, debug
 import { liveStage, levelUps, guide, confirm } from './ui.js';
 import { spiralRite } from './rite.js';
 import { meadow } from './meadow.js';
-import { addAura } from './aura.js';
+import { addAura, auraShapes } from './aura.js';
 import { quickAttack, chargedAttack } from './attacks.js';
 import { movesOf } from './moves.js';
 import { snapshot } from './online.js';
@@ -144,7 +144,7 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
         if (gentle) { sparkles.burst(pos, 16, 0xffffff, 0.06, 0.6, 0.9); sfx('fizzle', 0.4); hx.warning(); }
         else {
           // (sized for the far side of the arena, about 5 m from the camera)
-          sparkles.shapes(pos, 20, k.userData.el, { size: 0.24 * h, speed: 2.4, life: 1.1 }); sparkles.burst(pos, 30, col, 0.17, 2.6, 1.2); // (its element's own shapes too, as in its aura) sparkles.burst(pos, 30, 0xffffff, 0.12, 3.2, 0.9); sparkles.burst(pos, 20, 0xffe27a, 0.1, 1.8, 1.1);
+          sparkles.shapes(pos, 20, auraShapes(k.userData.sp, k.userData.el), { size: 0.24 * h, speed: 2.4, life: 1.1 }); sparkles.burst(pos, 30, col, 0.17, 2.6, 1.2); // (its element's own shapes too, as in its aura) sparkles.burst(pos, 30, 0xffffff, 0.12, 3.2, 0.9); sparkles.burst(pos, 20, 0xffe27a, 0.1, 1.8, 1.1);
           flashAt(pos, col, 3.4 * h); sfx('burst', 0.55); sfx('climax', 0.35); vibe([40, 30, 90]);
           if (!quick) shake(q('.bstage'), 8, 300);
         }
@@ -154,8 +154,8 @@ export function runBattle(app, { mine, theirs, title, raid = false, time = 120, 
       const old = side ? B : A; if (old) scene.remove(old);
       const h = side ? (raid ? 1.12 : 0.8) : 0.7, k = makeKiki(f.sp, h, f.sparkle), pos = side ? PB : PA; k.position.copy(pos);
       k.rotation.y = Math.atan2((side ? PA : PB).x - pos.x, (side ? PA : PB).z - pos.z); k.userData.s = k.scale.x; scene.add(k);
-      k.userData.aura = addAura(k, C.variant(f.sp).element, reducedMotion()); // its element's glow and particles, as in catches (aura.js)
-      k.userData.el = C.variant(f.sp).element; k.userData.h = h;
+      k.userData.aura = addAura(k, C.variant(f.sp).element, reducedMotion(), f.sp); // its element's glow and particles, as in catches (aura.js)
+      k.userData.el = C.variant(f.sp).element; k.userData.sp = f.sp; k.userData.h = h;
       const m = new KikiMotion(k, reducedMotion);
       if (side) { B = k; motB = m; } else { A = k; motA = m; }
     };
