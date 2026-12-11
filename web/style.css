@@ -134,7 +134,9 @@ button { font: inherit; color: inherit; }
 .tray .tray-note { width: 100%; text-align: center; font-size: 14px; color: var(--muted); }
 .treat-badge { position: absolute; left: 14px; bottom: calc(var(--sab) + 104px); padding: 3px 12px 3px 6px; display: flex; align-items: center; gap: 6px; font-size: 15px; }
 .treat-badge img { width: 30px; height: 30px; }
-.pop { position: fixed; left: 0; right: 0; top: calc(var(--sat) + 84px); text-align: center; font-family: 'Lilita One'; font-size: 42px; color: var(--pink); pointer-events: none; opacity: 0;
+/* (lower, a third of the way down: at the top it overlapped the catch's name card and its toasts; owner: "certain text
+   is overlapping at the top during catch sequences, make those little pop ups occur lower") */
+.pop { position: fixed; left: 0; right: 0; top: calc(var(--sat) + 30vh); text-align: center; font-family: 'Lilita One'; font-size: 42px; color: var(--pink); pointer-events: none; opacity: 0;
   -webkit-text-stroke: 3px var(--navy); paint-order: stroke fill; text-shadow: 0 6px 0 var(--navy); transform: rotate(-6deg) scale(.4); transition: transform .3s cubic-bezier(.3,1.8,.5,1), opacity .2s; }
 .pop.show { opacity: 1; transform: rotate(-6deg) scale(1); }
 /* Messages sit low, just above the bottom buttons, so they never cover the map, Kikis or animations up top. During a

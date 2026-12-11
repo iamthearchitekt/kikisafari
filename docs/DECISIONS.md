@@ -1177,3 +1177,8 @@ burst out when it's beaten (auraShapes):
   glowing spores. Hex, Lucid Wizard: witchy green and purple stars and crescents. Golden Spiral: gold star dust.
 - Unchanged (they fit): Ember, Blaze, Bonfire; Wooder, Sid, Tide, Tidecaller; Meadow, Mae, Sprout; Zap, Ridge Road
   Rider; Pebble, Stone Circle Steve, Fairy Cairn Fern; Moonbeam, Dusk, Portal Wookie.
+- Owner: "make those animations extend into the post catch sequence too": on the reveal after a catch, the Kiki dances
+  with its own aura (its glow and particles: Flurry's snowflakes, Shroom's spores…).
+- Owner: "certain text is overlapping at the top during catch sequences, make those little pop ups occur lower": the
+  pop-up words (Excellent!, Spin!, SO CLOSE!, It ran away!, Sparkle!) are a third of the way down the screen, under the
+  name card and the toasts, not on top of them.

@@ -682,9 +682,11 @@ export class Encounter {
       k = makeKiki(this.v.id, 0.42, !!this.rec.sparkle); k.visible = false; scene.add(k);
       kikiLights(scene, r, 0.9, new THREE.Vector3(0, 0.3, 0)); scene.environmentIntensity = 0.3;
       motion = new KikiMotion(k, reducedMotion); motion.idling = false;
+      // (its own aura goes on with it after the catch: owner, "make those animations extend into the post catch sequence")
+      const aura = addAura(k, this.v.element, reducedMotion(), this.v.id); let at = 0;
       let fit = '';
       return { update: dt => {
-        motion.update(dt);
+        motion.update(dt); at += dt; aura.update(dt, at);
         // Frame Kiki in the clear space: the camera backs off so Kiki fills about 60% of it, and the picture is shifted
         // so Kiki stands in its middle (the whole screen is still drawn, so jumps can go up over the title).
         const W = view.w, H = view.h, r = space.getBoundingClientRect(), sig = [W, H, Math.round(r.top), Math.round(r.height)].join();
